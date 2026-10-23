@@ -71,13 +71,37 @@ outstanding.
 
 ### Ubuntu
 
-With Lua 5.5 and its development headers available in your package sources:
+Ubuntu 26.04 provides Lua 5.5 and its development headers, but its `luarocks`
+package is currently version 3.8 and cannot validate Lua 5.5 headers. Install the
+runtime and build prerequisites from Ubuntu:
 
 ```bash
-sudo apt install lua5.5 liblua5.5-dev luarocks build-essential curl libssl-dev libcrypt-dev
-luarocks --lua-version=5.5 --local install lca
-eval "$(luarocks --lua-version=5.5 --local path --bin)"
+sudo apt install lua5.5 liblua5.5-dev build-essential curl libssl-dev libcrypt-dev
 ```
+
+Then install LuaRocks 3.13 or newer from an
+[upstream release](https://github.com/luarocks/luarocks/releases), rather than
+Ubuntu's `luarocks` package:
+
+```bash
+curl -LO https://luarocks.org/releases/luarocks-3.13.0.tar.gz
+tar xzf luarocks-3.13.0.tar.gz
+cd luarocks-3.13.0
+./configure --with-lua=/usr --lua-version=5.5
+make
+sudo make install
+```
+
+If the new executable is not the first `luarocks` on `PATH`, select it
+explicitly. To install the published rock:
+
+```bash
+/usr/local/bin/luarocks --lua-version=5.5 --local install lca
+eval "$(/usr/local/bin/luarocks --lua-version=5.5 --local path --bin)"
+```
+
+For a checkout, select it with (for example)
+`make local LUAROCKS=/usr/local/bin/luarocks`.
 
 ### From a checkout
 
@@ -92,7 +116,9 @@ eval "$(luarocks --lua-version=5.5 --local path --bin)"
 # make local OPENSSL_DIR="$(brew --prefix openssl@3)"
 ```
 
-`make local` uses `luarocks` from your PATH; `make test` uses `lua5.5`.
+`make local` first reports the selected Lua executable, version, header directory,
+and LuaRocks executable/version if the toolchain is incomplete. It then uses
+`luarocks` from your PATH; `make test` uses `lua5.5`.
 Use LuaRocks 3.13 or newer for Lua 5.5: older versions can reject valid 5.5
 headers with "Lua header mismatches configured version". Pointing `LUA_INCDIR`
 at those same headers will not fix an outdated LuaRocks.
@@ -102,10 +128,15 @@ machine-specific settings in the ignored `config.local.mk`, for example:
 
 ```make
 LUAROCKS = /path/to/luarocks-3.13/bin/luarocks
+LUA = /path/to/lua5.5
+LUA_INCDIR = /path/to/include/lua5.5
 ```
 
 Command-line overrides take precedence over this file. Build once before
-running Lua entry points directly from the checkout.
+running Lua entry points directly from the checkout. `make test` loads the local
+rock tree automatically. For manual commands such as `lua5.5 bin/agent.lua`, run
+`make env` and evaluate the command it prints first; otherwise dependencies such
+as `luv` are not on Lua's module path.
 
 ## Start working
 

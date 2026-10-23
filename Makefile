@@ -6,12 +6,20 @@ LUA_VERSION ?= 5.5
 LUA ?= lua$(LUA_VERSION)
 # LuaRocks discovers headers by default; override LUA_INCDIR if needed.
 
-.PHONY: local rock test check eval eval-list
+.PHONY: setup-check local env rock test check eval eval-list
 
-local:
-	@python3 scripts/test.py $(if $(filter 1,$(VERBOSE)),--verbose,) --label 'local lca' --command $(LUAROCKS) --lua-version=$(LUA_VERSION) --local make $(ROCKSPEC) $(if $(LUA_INCDIR),LUA_INCDIR=$(LUA_INCDIR),) $(if $(OPENSSL_DIR),OPENSSL_DIR=$(OPENSSL_DIR),)
+setup-check:
+	@python3 scripts/check-lua-setup.py --lua '$(LUA)' --luarocks '$(LUAROCKS)' --lua-version=$(LUA_VERSION) $(if $(LUA_INCDIR),--lua-incdir '$(LUA_INCDIR)',)
 
-rock:
+local: setup-check
+	@lua_dir="$$(python3 scripts/check-lua-setup.py --lua '$(LUA)' --luarocks '$(LUAROCKS)' --lua-version=$(LUA_VERSION) $(if $(LUA_INCDIR),--lua-incdir '$(LUA_INCDIR)',) --print-lua-dir)"; \
+	python3 scripts/test.py $(if $(filter 1,$(VERBOSE)),--verbose,) --label 'local lca' --command $(LUAROCKS) --lua-version=$(LUA_VERSION) --lua-dir="$$lua_dir" --local make $(ROCKSPEC) $(if $(LUA_INCDIR),LUA_INCDIR=$(LUA_INCDIR),) $(if $(OPENSSL_DIR),OPENSSL_DIR=$(OPENSSL_DIR),)
+
+env:
+	@echo 'Run this in your shell before invoking checkout scripts directly:'
+	@echo 'eval "$$($(LUAROCKS) --lua-version=$(LUA_VERSION) --local path --bin)"'
+
+rock: setup-check
 	$(LUAROCKS) --lua-version=$(LUA_VERSION) pack $(ROCKSPEC)
 
 test:

@@ -43,6 +43,9 @@ def main():
         parser.error('no Lua tests found; run from the project root')
     suites = [(path, shlex.split(args.lua) + [path]) for path in paths]
     if not args.paths:
+        if os.path.isfile('tests/test_lua_setup.py'):
+            suites.append(('Python setup tests', [sys.executable, '-m', 'unittest',
+                                                  'tests/test_lua_setup.py']))
         suites.append(('Python eval tests', [sys.executable, '-m', 'unittest', 'discover',
                                             '-s', 'evals/tests', '-p', 'test_*.py']))
     for name, command in suites:
