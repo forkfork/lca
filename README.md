@@ -292,6 +292,23 @@ explicit request models take precedence. Short GPT names map to global OpenAI
 inference profiles. Bedrock uses HTTPS/SSE and local native tools; OpenAI's
 hosted web search is not available on this path.
 
+### Six-model coding comparison
+
+Ergo ran on global Bedrock in us-west-2. The GPT models ran through local OpenAI OAuth with Standard tier requested. Token rates are USD per million for short-context requests, checked December 4, 2026. GPT costs are API-equivalent estimates for OAuth usage.
+
+We excluded Claude and Gemini because we wanted to avoid risking an account ban by using consumer sign-in credentials with LCA. This benchmark did not evaluate either provider through its developer API.
+
+| Model | Input | Cache read | 30-minute cache write | Output | Coding passes | Time | Est. cost |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Amazon Ergo 1.0](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html) | $1.00 | $0.03 | $1.25 | $3.00 | 2/2 | 52 s | $0.049 |
+| [GPT-6.2 Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra) | $8.00 | $0.40 | $10.00 | $40.00 | 2/2 | 70 s | $0.280 |
+| [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) | $2.00 | $0.10 | $2.50 | $10.00 | 2/2 | 47 s | $0.090 |
+| [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) | $1.00 | $0.05 | $1.25 | $5.00 | 2/2 | 35 s | $0.020 |
+| [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) | $0.10 | $0.01 | $0.125 | $0.50 | 1/2 | 31 s | $0.003 |
+| [GPT-6 Astra](https://developers.openai.com/api/docs/models/gpt-6-astra) | $10.00 | $1.00 | $12.50 | $50.00 | 2/2 | 55 s | $0.285 |
+
+Each model ran two Python tasks once, adding a discount cap and editing one of three similar pipelines. Time and estimated cost cover both attempts, including failures. All models used low reasoning. [Per-task grades, token usage and timings](research/decisions/2026-12-04-six-model-coding.md).
+
 ## The terminal experience
 
 Pin a launch effect with `--tui-effect NAME` or `LCA_TUI_EFFECT`. Use `/effect NAME`
