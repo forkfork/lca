@@ -2,6 +2,8 @@ local config = {}
 
 config.DEFAULT_MODEL = "gpt-6-astra"
 
+config.ERGO_MODEL = "global.amazon.ergo-1.0"
+
 function config.home()
 	return os.getenv("HOME") or "."
 end

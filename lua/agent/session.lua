@@ -38,8 +38,9 @@ end
 
 local function resolve_model(options)
 	local model = options.model or DEFAULT_MODEL
+	if model == config.ERGO_MODEL then return model end
 	if model ~= "gpt-6-astra" and model ~= "gpt-5.6-sol" and model ~= "gpt-5.6-terra" and model ~= "gpt-5.6-luna" then
-		error("unsupported model: " .. tostring(model) .. " (LCA supports GPT-6 Astra and Codex GPT-5.6)")
+		error("unsupported model: " .. tostring(model))
 	end
 	return model
 end
@@ -64,6 +65,10 @@ local function resolve_reasoning_effort(value, model)
 		return nil
 	end
 	value = tostring(value):lower()
+	if model == config.ERGO_MODEL then
+		if value == "none" then error("Amazon Ergo requires reasoning effort low, medium, high, xhigh, or max") end
+		if value == "max" then return value end
+	end
 	if (model or DEFAULT_MODEL) == "gpt-6-astra" then
 		if value == "none" or value == "minimal" then return "low" end
 		if value == "max" then return value end

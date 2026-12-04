@@ -273,6 +273,15 @@ selects a configured Bedrock profile automatically. If no LCA profile exists,
 startup also detects `AWS_BEARER_TOKEN_BEDROCK`, AWS environment credentials,
 or a usable AWS CLI credential chain and creates the minimal Bedrock profile.
 
+To run Amazon Ergo through the Bedrock Runtime Responses API, set the profile's
+`region` to `us-west-2` and select the global inference profile:
+
+```bash
+lca run "Explain this project" --credentials ~/.lca-bedrock-credentials.json --model global.amazon.ergo-1.0 --reasoning medium
+```
+
+The same flags work in the interactive UI. [AWS Ergo coding tools guide](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0-coding-tools.html)
+
 The Bedrock profile also accepts `apiKey`, or `accessKeyId`, `secretAccessKey`,
 and optional `sessionToken`/`expiresAt`. Keep credential files private. Refreshed
 CLI credentials are saved back to the profile. The AWS CLI is only needed when

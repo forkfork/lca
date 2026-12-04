@@ -146,6 +146,18 @@ test("Bedrock maps short models and preserves configured profile IDs", function(
 	end
 end)
 
+test("Ergo sessions build a streaming Bedrock Responses request", function()
+	local session = require("agent.session").create({ model = "global.amazon.ergo-1.0", reasoning_effort = "max" })
+	local body = json.decode(bedrock._request_body({ model = session.model, reasoning_effort = session.reasoning_effort }, {}))
+	assert_eq(body.model, "global.amazon.ergo-1.0")
+	assert_eq(body.reasoning.effort, "max")
+	assert_eq(body.max_output_tokens, 8192)
+	assert_eq(body.stream, true)
+	assert_eq(body.store, false)
+	assert_eq(body.text, nil)
+	assert(#body.tools > 0)
+end)
+
 test("Bedrock rejects server-side web-only mode before transport", function()
 	local path = temp_file([[{
 		"provider": "bedrock",

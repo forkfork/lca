@@ -5,6 +5,7 @@ local DEFAULT_RESERVE_TOKENS = 16384
 local DEFAULT_AUTO_COMPACT_TOKENS = 150000
 
 local MODEL_CONTEXT_WINDOWS = {
+	[require("agent.config").ERGO_MODEL] = 1048568,
 	["gpt-6-astra"] = 272000,
 	["gpt-5.6-sol"] = 272000,
 	["gpt-5.6-terra"] = 272000,

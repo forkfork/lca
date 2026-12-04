@@ -199,15 +199,20 @@ local function request_body(request, credentials)
 	if request.tool_scope == "web_only" then
 		error("Bedrock Runtime does not provide LCA's server-side web search")
 	end
+	local model = model_id(request.model, credentials)
 	local parts = {
 		"{",
-		'"model":' .. json.string(model_id(request.model, credentials)) .. ",",
+		'"model":' .. json.string(model) .. ",",
 		'"store":false,',
 		'"stream":true,',
 		'"instructions":' .. json.string(request.system_prompt or "You are a helpful assistant.") .. ",",
 		'"input":' .. responses._input_json(request.messages or {}, request.native_tool_pair_closure ~= false) .. ",",
-		'"text":{"verbosity":"low"},',
 	}
+	if model == config.ERGO_MODEL then
+		parts[#parts + 1] = '"max_output_tokens":8192,'
+	else
+		parts[#parts + 1] = '"text":{"verbosity":"low"},'
+	end
 	if request.tool_scope ~= "none" then
 		parts[#parts + 1] = '"tools":' .. json.encode(require("agent.tool_registry").native_tools()) .. ","
 		parts[#parts + 1] = '"tool_choice":"auto",'
