@@ -35,6 +35,32 @@ end
 
 io.write("\n" .. dim("═══ Codex Provider Tests ═══") .. "\n\n")
 
+test("Astra guidance preserves the prompt and precedes user history", function()
+	local json = require("agent.util.json")
+	local prompt = "Intro\n\nRules\n\nProject\n"
+	local request = {
+		model = "gpt-6.3-astra", system_prompt = prompt,
+		messages = { { role = "user", text = "hello" } },
+	}
+	local function body() return json.decode(codex._request_body(request)) end
+	local ordinary = body()
+	assert_eq(ordinary.instructions, prompt)
+	assert_eq(ordinary.input[1].role, "user")
+	request.developer_guidance = true
+	for _ = 1, 2 do
+		local split = body()
+		assert_eq(split.instructions, "Intro")
+		assert_eq(#split.input, 2)
+		assert_eq(split.input[1].role, "developer")
+		assert_eq(split.input[1].content[1].type, "input_text")
+		assert_eq(split.instructions .. "\n\n" .. split.input[1].content[1].text, prompt)
+		assert_eq(split.input[2].role, "user")
+	end
+	request.system_prompt = "Single paragraph"
+	assert_eq(body().instructions, request.system_prompt)
+	assert_eq(body().input[1].role, "user")
+end)
+
 test("request body uses session-specific prompt cache key", function()
 	local body = codex._request_body({
 		session_id = "lca-session-123",
@@ -180,10 +206,10 @@ test("retired tools and scheduler fields are absent from native schemas", functi
 	assert_eq(registry.execute("delegate_readonly", {}, {}).is_error, true)
 end)
 
-test("request body defaults to GPT-6 Astra", function()
+test("request body defaults to GPT-6.3 Astra", function()
 	local json = require("agent.util.json")
 	local body = json.decode(codex._request_body({ messages = { { role = "user", text = "hello" } } }))
-	assert_eq(body.model, "gpt-6-astra")
+	assert_eq(body.model, "gpt-6.3-astra")
 end)
 
 test("native input replays calls and correlated outputs", function()

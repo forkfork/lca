@@ -7,9 +7,18 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tool_scope import audit
+from wire_prompt import prompt_matches
 
 
 class ToolScopeTests(unittest.TestCase):
+    def test_split_guidance_requires_exact_first_developer_message(self):
+        request = dict(model="gpt-6.3-astra", developer_guidance=True, system_prompt="Intro\n\nRules")
+        dev = dict(role="developer", content=[dict(type="input_text", text="Rules")])
+        user = dict(role="user")
+        self.assertTrue(prompt_matches(request, dict(instructions="Intro", input=[dev, user])))
+        for items in ([user], [user, dev], [dev, dev], [dict(dev, content=[])]):
+            self.assertFalse(prompt_matches(request, dict(instructions="Intro", input=items)))
+
     def test_exact_activation_and_corrupt_payloads(self):
         native = {"type": "function", "name": "read", "parameters": {"type": "object"}}
         baseline = [native, {"type": "web_search"}]

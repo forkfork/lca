@@ -48,7 +48,7 @@ io.write("\n" .. dim("═══ Session Tests ═══") .. "\n\n")
 
 run_test("new Codex sessions default to Astra with native tools", function()
 	local default = session_module.create({})
-	assert_eq(default.model, "gpt-6-astra")
+	assert_eq(default.model, "gpt-6.3-astra")
 	assert_eq(default.native_tool_calling, true)
 	assert_eq(default.grep_evidence, true)
 	assert_eq(session_module.create({ grep_evidence = false }).grep_evidence, false)
@@ -61,8 +61,8 @@ run_test("Bedrock sessions default to Astra and preserve explicit model choices"
 	for _, model in ipairs({ "", "gpt-6-astra", "global.openai.gpt-5.6-sol" }) do
 		write_file(path, '{"provider":"bedrock","providers":{"bedrock":{"apiKey":"test","model":"' .. model .. '"}}}')
 		require("agent.providers")._invalidate_cache()
-		assert_eq(require("agent.providers").default_model(path), "gpt-6-astra")
-		assert_eq(session_module.create({ credentials_path = path }).model, "gpt-6-astra")
+		assert_eq(require("agent.providers").default_model(path), "gpt-6.3-astra")
+		assert_eq(session_module.create({ credentials_path = path }).model, "gpt-6.3-astra")
 		for _, explicit in ipairs({ "gpt-6-astra", "gpt-5.6-sol" }) do
 			assert_eq(session_module.create({ credentials_path = path, model = explicit }).model, explicit)
 		end
@@ -124,7 +124,7 @@ run_test("resume rebuilds a different model's prompt and maps old reasoning", fu
 	assert(resumed:load(path))
 	assert_eq(resumed.reasoning_effort, "low")
 	assert_eq(resumed.system_prompt, nil)
-	assert(resumed:get_system_prompt():find("Runtime: model=gpt-6-astra", 1, true))
+	assert(resumed:get_system_prompt():find("Runtime: model=gpt-6.3-astra", 1, true))
 end)
 
 run_test("session id is saved and loaded", function()
@@ -383,7 +383,7 @@ run_test("retired saved runtime choices are ignored on resume", function()
 	}]])
 	local second = session_module.create({})
 	assert(second:load(path))
-	assert_eq(second.model, "gpt-6-astra")
+	assert_eq(second.model, "gpt-6.3-astra")
 	assert_eq(second.native_tool_calling, true)
 	assert_eq(second.credentials_path, session_module.create({}).credentials_path)
 end)
@@ -399,7 +399,7 @@ run_test("legacy inherited GPT-5.5 sessions migrate to Astra", function()
 	}]])
 	local migrated = session_module.create({})
 	assert(migrated:load(path))
-	assert_eq(migrated.model, "gpt-6-astra")
+	assert_eq(migrated.model, "gpt-6.3-astra")
 	assert_eq(migrated.native_tool_calling, true)
 end)
 
@@ -434,7 +434,7 @@ run_test("old saved system prompt is rebuilt after prompt version changes", func
 		error(load_err)
 	end
 	assert_eq(loaded_session.system_prompt, nil)
-	assert_eq(loaded_session.model, "gpt-6-astra")
+	assert_eq(loaded_session.model, "gpt-6.3-astra")
 	local rebuilt = loaded_session:get_system_prompt()
 	if rebuilt == "old prompt without new tools" then
 		error("old prompt was not rebuilt")

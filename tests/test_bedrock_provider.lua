@@ -122,7 +122,7 @@ test("Bedrock request uses its Astra default and local native tools", function()
 		max_retries = 0,
 	}, function(delta) streamed[#streamed + 1] = delta end)
 	local decoded = json.decode(body)
-	assert_eq(decoded.model, "global.openai.gpt-6-astra")
+	assert_eq(decoded.model, "global.openai.gpt-6.3-astra")
 	assert(type(decoded.tools) == "table" and #decoded.tools > 0, "local tools missing")
 	assert_eq(result.text, "hello")
 	assert_eq(table.concat(streamed), "hello")
@@ -142,7 +142,7 @@ test("Bedrock maps short models and preserves configured profile IDs", function(
 	end
 	for _, credentials in ipairs({ {}, { model = "" } }) do
 		local body = json.decode(bedrock._request_body({ model = "", messages = {}, tool_scope = "none" }, credentials))
-		assert_eq(body.model, "global.openai.gpt-6-astra")
+		assert_eq(body.model, "global.openai.gpt-6.3-astra")
 	end
 end)
 

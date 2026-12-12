@@ -235,7 +235,7 @@ an atomic process-tree ownership boundary such as a cgroup.
 
 ## Providers and models
 
-**Codex/OpenAI and Bedrock both default to GPT-6 Astra.**
+**Codex/OpenAI and Bedrock both default to GPT-6.3 Astra.**
 Both use native function calling.
 
 ### Codex/OpenAI
@@ -243,6 +243,11 @@ Both use native function calling.
 Use `--model gpt-5.6-sol` (also Terra or Luna) for a comparison. Astra supports
 reasoning `low`, `medium`, `high`, `xhigh`, and `max`; legacy `none`/`minimal`
 settings map to `low`.
+
+For GPT-6.3 Astra, regular Codex requests keep the opening paragraph in
+`instructions` and send the remaining guidance as the first developer message
+to improve prompt cache reuse. This happens during serialization, so saved
+history and compaction summaries retain their existing format.
 
 The Responses transport uses WebSockets by default, with HTTPS/SSE fallback.
 To force HTTPS/SSE:
@@ -287,7 +292,7 @@ and optional `sessionToken`/`expiresAt`. Keep credential files private. Refreshe
 CLI credentials are saved back to the profile. The AWS CLI is only needed when
 using its credential chain.
 
-The optional transport `model` defaults to `global.openai.gpt-6-astra`;
+The optional transport `model` defaults to `global.openai.gpt-6.3-astra`;
 explicit request models take precedence. Short GPT names map to global OpenAI
 inference profiles. Bedrock uses HTTPS/SSE and local native tools; OpenAI's
 hosted web search is not available on this path.

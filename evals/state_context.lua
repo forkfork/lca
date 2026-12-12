@@ -121,6 +121,7 @@ Do not spend a separate tool call updating state. Continue the actual task in th
 		-- Snapshot the exact model-facing message fields, including provider items.
 		save(string.format("request-%04d.json", self.requests), {
 			system_prompt = request.system_prompt, messages = request.messages,
+			developer_guidance = request.developer_guidance,
 			model = request.model, reasoning_effort = request.reasoning_effort, context_mode = mode,
 			tool_scope = request.tool_scope or "all",
 		})

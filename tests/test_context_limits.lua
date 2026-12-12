@@ -51,7 +51,7 @@ io.write("\n" .. dim("═══ Context Limit Tests ═══") .. "\n\n")
 
 run_test("supported models compact at 150k with Codex-sized safety limits", function()
 	local limits = reload()
-	for _, model in ipairs({ "gpt-6-astra", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna" }) do
+	for _, model in ipairs({ "gpt-6.3-astra", "gpt-6-astra", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna" }) do
 		assert_eq(limits.context_window(model), 272000)
 		assert_eq(limits.max_input_tokens(model), 255616)
 		assert_eq(limits.auto_compact_threshold(model), 150000)

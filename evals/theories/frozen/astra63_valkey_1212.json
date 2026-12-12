@@ -1,0 +1,44 @@
+{
+  "id": "astra63_valkey_1212",
+  "title": "Valkey Git-backed Astra guidance placement",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "Lifecycle traces life4 vs life5 transcript.log.jsonl call 1:2 show 236 vs 2546 uncached input. Placing unchanged guidance after the opening paragraph in the first developer message will improve reuse in a real Git repo.",
+  "falsified_if": "No reduction in summed uncached input after the first call on each coding task or failed correctness or protocol",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "prefix",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "valkey_sds",
+    "valkey_util"
+  ],
+  "deterministic_outcomes": [
+    "correct control",
+    "hidden C tests, scope, regression test passes on patch and fails on original",
+    "Valkey instructions present, all outgoing roles and model settings verified"
+  ],
+  "efficiency_outcomes": [
+    "primary summed uncached input after the first call on each coding task",
+    "tool and model calls",
+    "time",
+    "gross and cached tokens",
+    "legacy cost proxy"
+  ],
+  "decision_rule": "External astra63-valkey-1212/study.py selects frozen engine trees at Valkey 8522802fe32a9b92231c3a1dbf1592aa5722c753. Seed 6329, control first, shuffled coding pairs and arms, six serial launches, $5 between launches at 10/1/50 proxy, timeout 600s. Stop on failed grade, missing usage or invalid protocol. Advance only with all checks, pooled coding post-first uncached down >=20%, higher follow-up hit rate each, no more pooled responses, pooled elapsed and proxy <=115% of control. Screen only."
+}

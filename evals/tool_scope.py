@@ -1,5 +1,6 @@
 """Audit the hosted-search-only ablation from serialized outbound payloads."""
 import json
+from wire_prompt import prompt_matches
 
 
 def read(path):
@@ -27,7 +28,7 @@ def audit(directory, scope, requests, trajectory):
         request, payload = read(request_path), read(payload_path)
         if request.get("tool_scope") != scope or payload.get("tools") != expected:
             raise ValueError("tool scope activation/schema mismatch")
-        if payload.get("model") != request["model"] or payload.get("instructions") != request["system_prompt"]:
+        if payload.get("model") != request["model"] or not prompt_matches(request, payload):
             raise ValueError("provider model/prompt mismatch")
         if payload.get("reasoning", {}).get("effort") != request["reasoning_effort"]:
             raise ValueError("provider reasoning mismatch")

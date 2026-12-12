@@ -1,5 +1,6 @@
 """Independent wire/activation audit for the tagged vs OpenAI patch screen."""
 import json
+from wire_prompt import prompt_matches
 
 SUBSTITUTIONS = [
     ('- For edits, inspect the target with read or tagged grep evidence first, then use its exact line numbers and four-character tags. Make the smallest coherent change and run focused verification.',
@@ -54,7 +55,7 @@ def audit(directory, arm, requests, trajectory):
     for request_path, payload_path in zip(requests, payloads):
         payload = read(payload_path)
         tools = expected_tools + ([{'type': 'web_search'}] if (trajectory.get('tool_scope') or 'all') == 'all' else [])
-        if payload_path.name != 'provider-' + request_path.name or payload.get('tools') != tools or payload.get('instructions') != expected_prompt:
+        if payload_path.name != 'provider-' + request_path.name or payload.get('tools') != tools or not prompt_matches(read(request_path), payload):
             raise ValueError('outgoing edit interface mismatch')
         if read(request_path)['system_prompt'] != expected_prompt:
             raise ValueError('request prompt mismatch')

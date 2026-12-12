@@ -1,6 +1,6 @@
 local config = {}
 
-config.DEFAULT_MODEL = "gpt-6-astra"
+config.DEFAULT_MODEL = "gpt-6.3-astra"
 
 config.ERGO_MODEL = "global.amazon.ergo-1.0"
 

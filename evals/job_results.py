@@ -1,6 +1,7 @@
 """Frozen response-format audit and independent job-artifact grader."""
 import hashlib
 import json
+from wire_prompt import prompt_matches
 from pathlib import Path
 import subprocess
 import sys
@@ -56,7 +57,7 @@ def audit(directory, arm, requests, trajectory):
             raise ValueError('job result missing from outgoing provider request')
     for payload, request_path in zip(payloads, requests):
         request = json.loads(request_path.read_text())
-        if payload.get('instructions') != request['system_prompt'] or payload.get('tools') != payloads[0].get('tools'):
+        if not prompt_matches(request, payload) or payload.get('tools') != payloads[0].get('tools'):
             raise ValueError('prompt/schema changed during job result ablation')
 
 
@@ -89,5 +90,5 @@ def audit_fresh(arm, requests, payloads, events, starts):
             raise ValueError('fresh job result absent from provider request')
     for payload,request_path in zip(payloads,requests):
         request=json.loads(request_path.read_text())
-        if payload.get('instructions')!=request['system_prompt'] or payload.get('tools')!=payloads[0].get('tools'):
+        if not prompt_matches(request, payload) or payload.get('tools')!=payloads[0].get('tools'):
             raise ValueError('fresh prompt/schema drift')

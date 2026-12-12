@@ -269,8 +269,11 @@ local function materialize_citations(text, output_items)
 	return text
 end
 
-local function input_json(messages, pair_closure)
+local function input_json(messages, pair_closure, guidance)
 	local items = {}
+	if guidance then
+		items[1] = { role = "developer", content = { { type = "input_text", text = guidance } } }
+	end
 	local calls, outputs = {}, {}
 	for message_index, message in ipairs(messages) do
 		if message.native_call_id then
@@ -345,6 +348,9 @@ local function input_json(messages, pair_closure)
 end
 
 local function request_body(request)
+	local prompt = request.system_prompt or "You are a helpful assistant."
+	local intro, guidance
+	if request.developer_guidance then intro, guidance = prompt:match("^(.-)\n\n(.+)$") end
 	local request_prompt_cache_key = prompt_cache_key(request)
 	local request_service_tier = service_tier(request)
 	local parts = {
@@ -352,8 +358,8 @@ local function request_body(request)
 		'"model":' .. json.string(request.model or config.default_model()) .. ",",
 		'"store":false,',
 		'"stream":true,',
-		'"instructions":' .. json.string(request.system_prompt or "You are a helpful assistant.") .. ",",
-		'"input":' .. input_json(request.messages or {}, request.native_tool_pair_closure ~= false) .. ",",
+		'"instructions":' .. json.string(intro or prompt) .. ",",
+		'"input":' .. input_json(request.messages or {}, request.native_tool_pair_closure ~= false, guidance) .. ",",
 		'"text":{"verbosity":"low"},',
 	}
 	local tools

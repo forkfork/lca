@@ -16,6 +16,7 @@ package.loaded["agent.providers"] = {
 		return {
 			complete = function(request)
 				calls = calls + 1
+				assert(request.developer_guidance == true, "Astra must send guidance on every round")
 				if calls == 2 then
 					local result = request.messages[#request.messages]
 					assert(result.native_call_id, "tool result must return to model with its call ID")

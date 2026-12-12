@@ -6,6 +6,7 @@ local DEFAULT_AUTO_COMPACT_TOKENS = 150000
 
 local MODEL_CONTEXT_WINDOWS = {
 	[require("agent.config").ERGO_MODEL] = 1048568,
+	["gpt-6.3-astra"] = 272000,
 	["gpt-6-astra"] = 272000,
 	["gpt-5.6-sol"] = 272000,
 	["gpt-5.6-terra"] = 272000,
@@ -14,6 +15,7 @@ local MODEL_CONTEXT_WINDOWS = {
 
 local MODEL_MAX_INPUT_TOKENS = {
 	-- Local hard input budget: the Codex window with 16k reserved headroom.
+	["gpt-6.3-astra"] = 255616,
 	["gpt-6-astra"] = 255616,
 	["gpt-5.6-sol"] = 255616,
 	["gpt-5.6-terra"] = 255616,
