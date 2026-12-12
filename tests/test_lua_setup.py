@@ -36,6 +36,15 @@ class LuaSetupTest(unittest.TestCase):
             text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             env={**os.environ, "LUA_INCDIR": ""})
 
+    def test_numeric_component_macros(self):
+        temporary, lua, rocks, incdir = self.fixture()
+        with temporary:
+            (incdir / "lua.h").write_text(
+                "#define LUA_VERSION_MAJOR_N 5\n#define LUA_VERSION_MINOR_N 5\n"
+                "#define LUA_VERSION_NUM (LUA_VERSION_MAJOR_N * 100 + LUA_VERSION_MINOR_N)\n")
+            result = self.run_check(lua, rocks, incdir)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_accepts_overrides_and_reports_prefix(self):
         temporary, lua, rocks, incdir = self.fixture()
         with temporary:

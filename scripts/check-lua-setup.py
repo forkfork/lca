@@ -64,6 +64,10 @@ def header_version(path):
     if numeric:
         value = int(numeric.group(1))
         return f"{value // 100}.{value % 100}"
+    # Lua 5.5 builds LUA_VERSION_NUM from numeric component macros.
+    components = dict(re.findall(r"^\s*#\s*define\s+LUA_VERSION_(MAJOR|MINOR)_N\s+(\d+)\b", text, re.M))
+    if "MAJOR" in components and "MINOR" in components:
+        return f"{components['MAJOR']}.{components['MINOR']}"
     major = re.search(r'^\s*#\s*define\s+LUA_VERSION_MAJOR\s+"(\d+)"', text, re.M)
     minor = re.search(r'^\s*#\s*define\s+LUA_VERSION_MINOR\s+"(\d+)"', text, re.M)
     return f"{major.group(1)}.{minor.group(1)}" if major and minor else None
