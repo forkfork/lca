@@ -113,10 +113,9 @@ patch = make_contextual_diff(source, [
 ])
 ```
 
-In the example above, both guards went into one patch to `src/util.c`.
-That avoided reading the file again between edits. LCA also
-[retired four-character tags](research/decisions/2026-12-13-astra63-nolabels.md)
-from each displayed line. The patch tool matches the source text itself.
+Both guards went into one patch to `src/util.c`. The patch tool located
+each change using the surrounding source text, so the model could make
+both edits without reading the file again.
 
 #### 3. Return the test result with the patch
 
@@ -549,10 +548,8 @@ The native binding uses OpenSSL's one-shot APIs:
 
 BSD 2-Clause, with MIT-licensed terminal UI modules. See `LICENSE`.
 
-The tagged read/edit tool design is inspired by Salvatore Sanfilippo (@antirez),
-especially [Alternatives for the EDIT tool of LLM agents](https://antirez.com/news/166).
-That implementation, tests, and experiment adapters are preserved in
-[the tagged-edit archive](research/archive/tagged-edit-20260918/README.md).
+Salvatore Sanfilippo's [Alternatives for the EDIT tool of LLM agents](https://antirez.com/news/166)
+inspired LCA's experiments with source editing.
 
 Production uses the JSON function `apply_patch`. Each operation takes a `type`
 and a `path`.
@@ -566,9 +563,7 @@ and a `path`.
 - `delete_file` needs only the operation type and path.
 
 Read and grep show numbered source lines. Omit the line numbers from patches.
-Context matching replaces explicit tag validation, so include enough unchanged
-context to distinguish repeated text. This is the tested function adapter, not
-Responses' native `apply_patch` tool or the freeform Begin/End Patch interface.
+Include enough unchanged source around each edit to distinguish repeated text.
 
 The Lua parser is ported from OpenAI Agents SDK 0.22.3 under the MIT license; see
 [PATCH_PARSER.md](PATCH_PARSER.md) for provenance and equivalence tests.
