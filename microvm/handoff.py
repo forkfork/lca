@@ -7,6 +7,7 @@ from websockets.sync.client import connect
 from websockets.exceptions import ConnectionClosed
 from workspace import snapshot, extract_proof
 from foreground import Foreground
+import sandbox
 
 REMOTE='/tmp/lca-handoff'
 DEFAULT_DURATION=8*60*60
@@ -144,11 +145,14 @@ class Link:
     def close(self):self.ws.close()
     def __enter__(self):return self
     def __exit__(self,*_):self.close()
-def credentials(link,path):
+def access_credentials(path):
     data=json.loads(Path(path).expanduser().read_text());data=data.get('providers',{}).get('codex',data)
     assert data.get('access') and data.get('accountId'),'current Codex access credentials required'
     data={k:data[k] for k in ['access','accountId','expires','expiresAt','expiresAtMs'] if k in data};data['provider']='codex'
-    link.put(REMOTE+'/credentials.json',json.dumps(data).encode())
+    return data
+
+def credentials(link,path):
+    link.put(REMOTE+'/credentials.json',json.dumps(access_credentials(path)).encode())
 def record(project):
     path=Path(project)/'.lca-handoff.json'
     return path,json.loads(path.read_text())
@@ -161,6 +165,15 @@ def background(cfg,checkpoint,attach=False):
     marker,rec=record(root)
     assert rec['phase']=='prepared' and rec['checkpoint']==str(checkpoint) and rec['session_id']==data['id']
     assert cfg.get('image_arn') and cfg.get('execution_role_arn'),'configure image_arn and execution_role_arn'
+    if rec.get('sandbox'):
+        policy=rec['sandbox']
+        if data.get('pending_inputs') or policy['mode'] not in ('auto','review'):
+            raise ValueError('Sandbox requires a single task and an empty queue')
+        if policy['task']:
+            policy['id']='initial-1'
+            data['pending_inputs']=[policy['task']]
+        if policy['mode']=='auto' and not cfg.get('sandbox_verify'):
+            print('No sandbox_verify configured. Changes will require review.',flush=True)
     # A stable package and manifest are created before provisioning.
     artifact=Path(checkpoint).with_suffix('.workspace')
     snapshot(root,artifact,cfg.get('max_transfer_bytes',100*1024*1024))
@@ -177,6 +190,14 @@ def background(cfg,checkpoint,attach=False):
     print('Launched',vm['microvmId'],flush=True)
     with connection(cfg,rec) as link:
         link.command('umask 077; mkdir -p '+REMOTE+'/inbox')
+        runtime = ''
+        if rec.get('sandbox'):
+            try:
+                runtime = sandbox.prepare_runtime(link,REMOTE,data['model'])
+            except Exception:
+                link.close()
+                recover(cfg,marker,rec)
+                raise
         # No credentials enter the workspace archive or image.
         data['credentials_path']=REMOTE+'/credentials.json'
         link.put(REMOTE+'/checkpoint.json',json.dumps(data).encode())
@@ -208,7 +229,7 @@ def background(cfg,checkpoint,attach=False):
         link.command('test -f /opt/lca-microvm/lifecycle.lua && test -f /opt/lca-microvm/publish.lua')
         link.put(REMOTE+'/storage.json',json.dumps(rec['durable']).encode())
         link.put(REMOTE+'/lifecycle.json',json.dumps({'vm_id':vm['microvmId'],'region':region,'idle_seconds':idle}).encode())
-        link.command('test -f /opt/lca-microvm/worker.lua && (nohup timeout '+str(lifetime)+' lua5.5 /opt/lca-microvm/worker.lua '+REMOTE+' > '+REMOTE+'/output.log 2>&1 < /dev/null &)')
+        link.command('test -f /opt/lca-microvm/worker.lua && (nohup timeout '+str(lifetime)+' '+runtime+'lua5.5 /opt/lca-microvm/worker.lua '+REMOTE+' > '+REMOTE+'/output.log 2>&1 < /dev/null &)')
         for _ in range(60):
             try:
                 state=link.state()
@@ -235,7 +256,11 @@ def fg(cfg,marker,rec):
             from durable import submit
             submit(cfg,rec,pending)
             link.put(REMOTE+'/inbox/'+pending['name'],json.dumps(pending['item']).encode());rec.pop('outbox');atomic(marker,rec)
-        ui.notice('Attached. /local brings this session home; Ctrl-D detaches. '+expiry(rec))
+        policy=rec.get('sandbox')
+        if policy:
+            ui.notice('Sandbox · '+policy['mode']+' · '+('Returning after this task.' if policy.get('id') else 'Enter one coding task.')+' Ctrl-D detaches. '+expiry(rec))
+        else:
+            ui.notice('Attached. /local brings this session home; Ctrl-D detaches. '+expiry(rec))
         while True:
             if not dormant:
                 try:
@@ -250,6 +275,9 @@ def fg(cfg,marker,rec):
                             ui.output(data[cursor:].decode(errors='replace'));cursor=len(data)
                         stream=getattr(ui,'live_stream',None)
                         draining=isinstance(stream,dict) and not stream['finished']
+                        if policy and not draining and (state['phase'] in ('failed','stopped') or
+                                (state['phase']=='idle' and sandbox.finished(rec,state))):
+                            return 'local'
                         if state['phase'] in ['failed','stopped'] and not draining:
                             ui.notice('Worker: '+state['phase']+' '+state.get('error',''));return
                 except (ConnectionClosed,TimeoutError,OSError):
@@ -261,6 +289,10 @@ def fg(cfg,marker,rec):
                     ui.state({'phase':'suspending'})
                     ui.notice('MicroVM is sleeping. Enter a prompt to wake it, /local to return, or /detach.')
             line=ui.readline(timeout=.15 if state.get('capabilities',{}).get('live_events') else 1)
+            if line == '' and policy and policy.get('id') and not sys.stdin.isatty():
+                # An inline shell task can run without an interactive stdin.
+                time.sleep(.25)
+                continue
             if line is not None:
                 if not line or line.strip() in ('/detach','/bg','/background'):ui.notice(expiry(rec));return
                 if line.strip()=='/cloud':ui.notice('Already attached to the cloud session.');continue
@@ -268,9 +300,13 @@ def fg(cfg,marker,rec):
                     if dormant:wait_for_suspension(cfg,rec['vm'])
                     return 'local'
                 if not line.strip():continue
+                if policy and (policy.get('id') or line.lstrip().startswith(('/', '!'))):
+                    ui.notice('Sandbox accepts one coding prompt. Use /local to finish or /detach to disconnect.')
+                    continue
                 if line.startswith('!') and not state.get('capabilities',{}).get('shell_commands'):
                     ui.notice('This VM predates !command support. Use /local, then /bg with the updated image.');continue
                 ident=uuid.uuid4().hex;pending={'name':str(time.time_ns())+'-'+ident+'.json','item':{'id':ident,'text':line.rstrip('\n')}}
+                if policy:policy['id']=ident
                 rec['outbox']=pending;atomic(marker,rec)
                 from durable import submit
                 submit(cfg,rec,pending)
@@ -293,6 +329,10 @@ def collect(cfg,marker,rec,directory):
             if state['phase'] in ['stopped','failed']:break
             time.sleep(1)
         else:raise RuntimeError('worker still busy; collect again later')
+        if rec.get('sandbox'):
+            sandbox.download(cfg,rec,link,state,REMOTE)
+            atomic(marker,rec)
+            return
         link.command('cd '+REMOTE+' && tar czf proof.tgz project state.json output.log agent.log agent.log.jsonl inbox')
         blob=link.get(REMOTE+'/proof.tgz')
     dest=Path(directory).resolve()
@@ -309,11 +349,18 @@ def collect(cfg,marker,rec,directory):
     # Keep original owner fenced: resume the returned copy, not the stale local tree.
     rec['phase']='collected';rec['collected']=str(dest);atomic(marker,rec)
     print('Downloaded to',dest,'; resume from its project directory. Original project unchanged.')
-def go_local(cfg,marker,rec,resume=True):
+def go_local(cfg,marker,rec,resume=True,discard=False):
     from reconcile import plan, apply, Conflict
     root=marker.parent.resolve()
     returning=Path(rec['checkpoint']).with_suffix('.return')
     transaction=Path(rec['checkpoint']).with_suffix('.return-plan.json')
+    if rec.get('sandbox'):
+        if rec['phase']=='remote':
+            if discard:
+                rec['sandbox']['mode']='review'
+            print('Waiting for the sandbox task and downloading results…',flush=True)
+            collect(cfg,marker,rec,returning)
+        return sandbox.finish(cfg,marker,rec,aws,atomic,discard)
     if rec['phase']=='remote':
         print('Bringing session home: waiting for the current turn, then downloading…',flush=True)
         if returning.exists():returning=returning.with_name(returning.name+'-'+uuid.uuid4().hex)
@@ -355,6 +402,8 @@ def stop(cfg,marker,rec,discard=False):
     aws(cfg,'terminate-microvm','--microvm-identifier',rec['vm']['microvmId'])
     rec['phase']='terminated';atomic(marker,rec);print('VM termination requested')
 def recover(cfg,marker,rec,merge=False):
+    if rec.get('sandbox') and merge:
+        raise ValueError('Review recovered sandbox files separately. Automatic recovery merge is disabled.')
     if rec['phase'] in ('remote','terminated'):
         from durable import archive_dead,restore
         assert rec.get('vm'),'VM identity missing; reconcile AWS state before recovery'
@@ -382,19 +431,31 @@ def recover(cfg,marker,rec,merge=False):
             time.sleep(1)
         else:raise RuntimeError('termination not confirmed; local session stays fenced')
     elif rec['phase']=='launching':raise RuntimeError('launch outcome unknown; resolve AWS run request before recovery')
+    if rec.get('sandbox'):
+        marker.unlink()
+        print('Sandbox launch cancelled. Local session and queue unchanged.')
+        return
     data=json.loads(Path(rec['checkpoint']).read_text());atomic(marker.parent/'.lca-session.json',data)
     atomic(marker.parent/'.lca-queue.json',{'session_id':data['id'],'inputs':data.get('pending_inputs',[])})
     marker.unlink();print('Local checkpoint restored. Use /resume in LCA.')
 def main():
     os.umask(0o077)
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('command',choices=['background','fg','local','collect','stop','recover','gc']);p.add_argument('directory',nargs='?');p.add_argument('--checkpoint');p.add_argument('--attach',action='store_true');p.add_argument('--discard',action='store_true');p.add_argument('--apply',action='store_true');p.add_argument('--merge',action='store_true');p.add_argument('--config',default=os.getenv('LCA_MICROVM_CONFIG',str(Path.home()/'.config/lca/microvm.json')))
+    p.add_argument('--sandbox',action='store_true')
     args=p.parse_args()
     if args.command=='gc':
         from image_gc import run as gc
         gc(aws,args.config,apply=args.apply);return
     if args.command=='background':
         from first_run import configure
-        try:cfg=configure(args.config)
+        try:
+            if args.sandbox:
+                data=json.loads(Path(args.checkpoint).read_text())
+                marker,rec=record(Path(data['cwd']))
+                if not rec.get('sandbox') or rec.get('checkpoint') != args.checkpoint:
+                    raise ValueError('Sandbox ownership record missing')
+                access_credentials(data['credentials_path'])
+            cfg=configure(args.config)
         except Exception:
             data=json.loads(Path(args.checkpoint).read_text())
             marker,rec=record(Path(data['cwd']))
@@ -411,12 +472,24 @@ def main():
     marker,rec=record(Path.cwd());cfg=rec['config'] if 'config' in rec else json.loads(Path(args.config).read_text())
     # One controller at a time; no duplicate concurrent foreground writers/collectors.
     import fcntl
-    with open(str(marker)+'.lock','w') as lock:
+    # A sandbox already has an immutable, private checkpoint. Lock that inode
+    # instead of leaving a controller lock in the user's checkout.
+    checkpoint = rec['checkpoint'] if rec.get('sandbox') else None
+    with (open(checkpoint, 'rb') if checkpoint else open(str(marker)+'.lock','w')) as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         marker,rec=record(Path.cwd());cfg=rec.get('config',cfg)
+        if rec.get('sandbox') and args.command=='collect':
+            raise ValueError('Use lca local to download and review this sandbox.')
+        if checkpoint and rec.get('checkpoint') != checkpoint:
+            raise RuntimeError('Sandbox ownership changed. Retry the command.')
         if args.command=='fg':
-            if fg(cfg,marker,rec)=='local':go_local(cfg,marker,rec)
-        elif args.command=='local':go_local(cfg,marker,rec)
+            if rec.get('sandbox') and rec['phase'].startswith('sandbox_'):
+                go_local(cfg,marker,rec)
+            elif fg(cfg,marker,rec)=='local':go_local(cfg,marker,rec)
+        elif args.command=='local':
+            if args.discard and not rec.get('sandbox'):
+                raise ValueError('Use lca stop --discard for an ordinary cloud session')
+            go_local(cfg,marker,rec,discard=args.discard)
         elif args.command=='collect':collect(cfg,marker,rec,args.directory or 'lca-returned')
         elif args.command=='stop':stop(cfg,marker,rec,args.discard)
         elif args.command=='recover':recover(cfg,marker,rec,merge=args.merge)

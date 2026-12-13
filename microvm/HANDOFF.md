@@ -4,9 +4,61 @@ This is an opt-in vertical slice. LCA runs normally on one machine at a time;
 commands are not individually forwarded. The local terminal can detach and
 reattach to a single headless agent inside a prepared MicroVM.
 
+## One-task sandbox
+
+Normal LCA sessions run locally. From the project root, use one of these
+commands when you want the agent and its tools to run in an AWS MicroVM.
+
+| In LCA | From a shell with a fresh session | Return policy |
+|---|---|---|
+| `/sandbox` | `lca sandbox` | Enter one task after attaching, then review |
+| `/sandbox fix the build` | `lca sandbox "fix the build"` | Review |
+| `/sandbox auto fix the build` | `lca sandbox --auto "fix the build"` | Verify in the guest and apply eligible changes |
+
+The in-session command waits for an existing local turn to finish and requires
+an empty queue. Finish or stop active jobs first. Only the new task runs remotely.
+The shell command starts without your previous conversation. At sandbox
+startup the host compares the prepared image manifest to the installed agent.
+If they differ, it sends the declared Lua agent sources and file-lock module
+source to that VM, builds the lock module there, and probes the selected model
+before sending the checkout to the VM. This leaves the saved image unchanged.
+Both use the same
+[AWS setup](#configure), Git snapshot and [credential boundaries](#project-and-credential-boundaries)
+as cloud handoff. A new workspace can be initialized as a Git repo with an empty
+commit. Do not use this mode for data you cannot send to AWS. The guest has
+internet access, an AWS execution role and temporary model access. It can
+affect external services. Inspect returned code before running it locally.
+
+Stay attached for automatic return after the task. Detaching leaves the worker
+remote. Reconnect with `lca fg` before expiry, or use `lca local` to stop after
+the current turn. The host downloads a workspace archive, confirms termination,
+then previews the proposed working-file changes. Git history, staging, session
+settings and pending commands from the guest are never applied. Ask the agent
+to leave edits in the working tree. You return to the shell after review.
+
+- Type `apply` to accept the changes or `discard` to leave the checkout alone.
+- Press Enter to keep the result pending. Use `lca local` to review it again
+  or `lca local --discard` to decline. The archive stays in the private handoff
+  directory. The preview shows up to 160 lines and prints the full diff path.
+- Conflicting local edits pause return before application. Resolve and retry
+  `lca local`. Symlink changes and local HEAD changes require manual handling.
+  Keep editors and Git idle during application. A partial apply can be retried.
+- If interrupted after download, retry `lca local`. If the VM expires before
+  download, use `lca recover` and inspect the recovered copy separately.
+
+For automatic application add a trusted command to the existing
+`~/.config/lca/microvm.json` object, for example `"sandbox_verify": "make test"`.
+Choose a command appropriate for the project and the installed guest tools.
+The command runs in the guest project after the worker stops with a five-minute
+timeout. It must exit successfully without changing the returned files. Missing
+or failed checks, incomplete work, deletions, executable outputs, binary files
+and concurrent edits to changed files require review. Automatic mode trusts
+the guest and the project's tests. It does not establish that the code is safe.
+The default review mode does not run this extra command.
+
 ## Configure
 
-The first `/cloud` or `/bg` prepares a reusable image automatically. It selects Sydney by
+The first sandbox, `/cloud` or `/bg` prepares a reusable image automatically. It selects Sydney by
 default (or `AWS_REGION` / `AWS_DEFAULT_REGION`), creates the build and execution
 roles and private backup storage, uploads only packaged LCA source, and waits for
 AWS to build and snapshot the image. The terminal explains that this first build

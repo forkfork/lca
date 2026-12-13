@@ -40,6 +40,7 @@ COPY lua/ lua/
 COPY bin/ bin/
 COPY scripts/ scripts/
 COPY microvm/ microvm/
+COPY licenses/ licenses/
 RUN luarocks make lca-dev-1.rockspec \
     && lua5.5 -e 'require("agent.core"); require("agent.ui"); require("agent.crypto")' \
     && rm -rf /tmp/build

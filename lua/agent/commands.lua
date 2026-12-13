@@ -3,6 +3,8 @@ local context_limits = require("agent.context_limits")
 local jobs = require("agent.jobs")
 
 local HELP = [[
+/sandbox [task]       run one task in an AWS MicroVM, then review changes locally
+/sandbox auto [task]  apply clean changes after configured remote verification
 /cloud                move this session to a MicroVM and stay attached
 /bg                   move this session to a MicroVM and detach (/background also works)
 /help                 show commands

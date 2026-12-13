@@ -11,7 +11,7 @@ import zipfile
 root = Path(__file__).resolve().parent.parent
 out = Path(sys.argv[1]).resolve()
 out.mkdir(parents=True, exist_ok=False)
-files = [Path("lca-dev-1.rockspec")]
+files = [Path("lca-dev-1.rockspec"), Path("licenses/OPENAI_AGENTS_LICENSE")]
 sources = {}
 if not (root / "lua").is_dir():
     # LuaRocks deploys Lua sources into share/lua, removing its staging lua/.

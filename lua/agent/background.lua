@@ -47,7 +47,19 @@ function M.preflight(config_path)
     -- Missing configuration is normal on first /bg; the host prepares it.
     read(config_path) -- Still reject malformed JSON before pausing.
 end
-function M.checkpoint(session,queue)
+function M.sandbox(line)
+    if line ~= '/sandbox' and not line:match('^/sandbox%s') then return end
+    local task = line:sub(9):match('^%s*(.-)%s*$')
+    local auto = task == 'auto' or task:match('^auto%s')
+    if auto then task = task:sub(5):gsub('^%s+', '') end
+    return {mode = auto and 'auto' or 'review', task = task}
+end
+
+function M.checkpoint(session,queue,sandbox)
+    if sandbox then
+        assert(#queue == 0, 'Sandbox runs one task. Wait for queued prompts to finish first.')
+        assert(not sandbox.task:match('^%s*[/!]'), 'Use a coding prompt after /sandbox, not a command.')
+    end
     M.assert_local(session)
     assert(not read(session.cwd..'/.lca-handoff.json'),'this project already has a handoff; collect or recover it first')
     for _,job in ipairs(require('agent.jobs').list(session.cwd)) do
@@ -82,7 +94,7 @@ function M.checkpoint(session,queue)
     local path=root..'/'..session.id..'-'..tostring(uv.hrtime())..'.json'
     local data=session:serialize();data.version=1
     M.atomic(path,data)
-    M.atomic(session.cwd..'/.lca-handoff.json',{session_id=session.id,phase='prepared',checkpoint=path})
+    M.atomic(session.cwd..'/.lca-handoff.json',{session_id=session.id,phase='prepared',checkpoint=path,sandbox=sandbox})
     return path
 end
 return M

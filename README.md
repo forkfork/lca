@@ -31,6 +31,19 @@ to feel seamless, with your conversation, plan, and queued work coming along.
 
 ## Let a session keep working in the cloud
 
+**LCA runs locally by default.** For one task in a disposable AWS MicroVM,
+use `/sandbox fix the failing tests` in LCA, or start a fresh task from your shell:
+
+```bash
+lca sandbox "Fix the failing tests"
+```
+
+Stay attached to download the result automatically. LCA confirms VM termination
+and shows a local diff. Type `apply`, `discard`, or press Enter to decide later
+with `lca local`. The original Git staging area stays intact. Use `/sandbox auto`
+or `lca sandbox --auto` for [verified automatic return](microvm/HANDOFF.md#one-task-sandbox).
+This uploads project data to AWS and may incur charges.
+
 **Use `/cloud` to move your current session to an AWS Lambda MicroVM and keep
 working in the same terminal.** You stay attached automatically: keep chatting,
 queue more requests, and watch the same animations. The indicator turns orange,

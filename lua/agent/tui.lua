@@ -2560,7 +2560,9 @@ function App:_handle_action(action)
 	elseif action.type == "focus_next" then self:focus_next()
 	elseif action.type == "submit" then
 		if action.text ~= "" then
-			if action.text:match("^/background%s*$") or action.text:match("^/bg%s*$") or action.text:match("^/cloud%s*$") then
+			if require("agent.background").sandbox(action.text) then
+				self.background_requested = action.text
+			elseif action.text:match("^/background%s*$") or action.text:match("^/bg%s*$") or action.text:match("^/cloud%s*$") then
 				self.background_requested = action.text:match("^/cloud") and "/cloud" or "/background"
 			else self.submitted[#self.submitted + 1] = action.text end
 			if self.on_queue then self.on_queue(self.submitted) end
@@ -2802,7 +2804,7 @@ function tui.run(options)
 	local background = require("agent.background")
 	app.submitted = background.load_queue(session)
 	app.on_queue = function(queue) background.save_queue(session, queue) end
-	local background_checkpoint, cloud_attach
+	local background_checkpoint, cloud_attach, sandbox_requested
 	local facade = command_ui(app)
 	local last_auto_compact_messages = 0
 	local function auto_save()
@@ -2831,12 +2833,18 @@ function tui.run(options)
 			app.state:listen()
 			local line = app:next_submission()
 			if not line then break end
-			if line == "/background" or line == "/bg" or line == "/cloud" then
+			local sandbox = background.sandbox(line)
+			if sandbox or line == "/background" or line == "/bg" or line == "/cloud" then
 				local ok, value = pcall(function()
                     background.preflight()
-                    return background.checkpoint(session, app.submitted)
+                    return background.checkpoint(session, app.submitted, sandbox)
                 end)
-				if ok then background_checkpoint = value; cloud_attach = line == "/cloud"; break end
+				if ok then
+                    background_checkpoint = value
+                    sandbox_requested = sandbox ~= nil
+                    cloud_attach = sandbox_requested or line == "/cloud"
+                    break
+                end
 				app.state:notice(tostring(value), "error")
 				goto continue
 			end
@@ -2971,7 +2979,7 @@ function tui.run(options)
 	if app.recording then app.recording:close() end
 	if background_checkpoint then
 		local command=background.command()
-		local ok=os.execute(command.." background --checkpoint "..require("agent.util.shell").quote(background_checkpoint)..(cloud_attach and " --attach" or ""))
+		local ok=os.execute(command.." background --checkpoint "..require("agent.util.shell").quote(background_checkpoint)..(cloud_attach and " --attach" or "")..(sandbox_requested and " --sandbox" or ""))
 		if not ok then
             local marker=io.open(session.cwd.."/.lca-handoff.json")
             if marker then marker:close();return nil,"handoff did not complete; session remains paused; use lca recover" end

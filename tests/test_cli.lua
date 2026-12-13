@@ -10,3 +10,8 @@ for _,case in ipairs({{'--help',0},{'help',0},{'not-a-command',2}}) do
  if case[2]==0 then assert(out:find('Usage:',1,true) and err=='') else assert(err:find('Usage:',1,true)) end
 end
 print('PASS explicit help succeeds; invalid command fails')
+
+local launcher=shell.quote(uv.exepath())..' bin/lca sandbox '
+assert(os.execute(launcher..'--help >/dev/null 2>&1'))
+local ok,_,code=os.execute(launcher..'--invalid >/dev/null 2>&1')
+assert(not ok and code==2,'sandbox rejects unknown options before provisioning')
