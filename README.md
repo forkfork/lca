@@ -46,14 +46,107 @@ checks and included a regression test that failed on the original source.
 | Estimated cost at illustrative rates | $4.30 | $3.06 |
 | Elapsed time | 454.1 s | 427.9 s |
 
-**Why the token savings held up.** LCA used fewer tokens in all 12 pairs,
-saving 26% to 72% per pair and 55% overall. It started the first `memtoull`
-run with 9,232 input tokens versus 14,495 for Codex. LCA grouped independent
-inspections and attached a test command to each patch. The harness ran the
-test after a successful edit and returned both results together. Both agents
-saw the test fail before fixing the bug, but LCA finished in five model
-responses versus seven. Each avoided response saved another pass over the
-growing conversation. Codex also combined editing and testing in later runs.
+LCA used **55% fewer total tokens** overall, with savings of 26% to 72%
+across the 12 pairs. It used fewer model responses in ten pairs, tied in one
+and used one more in the other. The biggest difference was input. The two
+harnesses generated similar amounts of output.
+
+#### Where the tokens go
+
+Each model request includes conversation history, so a tool result can count
+toward input several times. In the first `memtoull` pair, LCA started with
+a smaller request and finished two responses earlier. Here are the actual
+input tokens per request, including cache hits.
+
+```text
+LCA      9,232 + 10,656 + 12,060 + 13,256 + 13,615                   =  58,819
+Codex   14,495 + 15,099 + 17,596 + 18,323 + 18,899 + 19,331 + 19,806 = 123,549
+```
+
+Two things help keep that sum down. Send less source on each request, and
+avoid asking the model to make a decision when the next step is already known.
+The examples below are pseudocode. The benchmark measured both harnesses as
+a whole, so it can't assign a share of the savings to each technique.
+
+#### 1. Group independent inspections
+
+The [tool instructions](lua/agent/tool_registry.lua) encourage the model to
+request independent operations together. In that first run, LCA issued four
+calls in one response. It waited for the search results before choosing which
+lines to read, then requested both slices in the next response.
+
+```text
+# Model response 1
+request_together(
+    grep("src/util.h", "memtoull"),
+    grep("src/util.c", "memtoull|strtoull|ULLONG_MAX|#include <limits.h>"),
+    find("src", "AGENTS.md", max_depth=1),
+    run("check Git status, look for clang-format and reserve a temp path")
+)
+
+# Model response 2, using the locations returned above
+request_together(
+    read("src/util.c", offset=239, limit=62),
+    read("src/util.h", offset=29,  limit=44)
+)
+```
+
+That took six tool calls but only two model responses. The saving comes from
+returning a batch of results together, even when some tools run sequentially.
+
+#### 2. Reuse enough source to make a precise edit
+
+When [grep returns source context](lua/agent/tools/source_evidence.lua), it
+merges overlapping windows around matches and caps the evidence at 20,000
+bytes. The model can use that text directly. It still needs a focused read
+when a match is ambiguous, incomplete or likely to have changed.
+
+```text
+source = relevant_text_already_in_conversation(file)
+if source_is_uncertain(source):
+    source = request_focused_read(file, missing_lines)
+
+# Both changes are known and refer to the same version of the file.
+patch = make_contextual_diff(source, [
+    reject_missing_digits,
+    check_for_overflow_before_multiplying
+])
+```
+
+In the example above, both guards went into one patch to `src/util.c`.
+That avoided reading the file again between edits. LCA also
+[retired four-character tags](research/decisions/2026-12-13-astra63-nolabels.md)
+from each displayed line. The patch tool matches the source text itself.
+
+#### 3. Return the test result with the patch
+
+When a fast, safe check is known, the model can supply it with the final
+patch in a batch. The [execution loop](lua/agent/core.lua) runs the check
+after the edit succeeds and sends both outcomes back together. The model
+still gets to decide what to do with a failure.
+
+```text
+# Model response 3
+apply_patch(create="regression.c", content=test, check=compile_and_run)
+# Result: file created, test failed on the original implementation.
+
+# Model response 4, after confirming the failure was the expected bug
+apply_patch(update="src/util.c", diff=patch,
+            check=compile_and_run + " && git diff --check")
+# Result: patch applied, regression passed, whitespace check passed.
+
+# Model response 5
+report_fix_and_checks()
+```
+
+The [verification rules](lua/agent/verification.lua) skip the attached check
+if a tool failed or the batch included a shell command or background job.
+The check consumes a tool call. It saves a model request when the alternative
+would be a separate response just to launch the test. In this pair Codex
+used separate responses for both checks. It combined editing and testing in
+later runs too.
+
+#### What that means for cost and speed
 
 **Why the cost difference was smaller.** Most of the input LCA avoided
 was cached. At $10 per million uncached input tokens, $1 per million cached
