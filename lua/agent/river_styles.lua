@@ -13,6 +13,7 @@ styles.designs = {
  {name='cartographer', palette={{31,71,79},{76,151,143},{214,211,170}}},
  {name='glass', palette={{45,65,147},{149,69,154},{233,163,189}}},
  {name='horizon', palette={{37,35,76},{115,101,183},{189,231,249}}},
+ {name='kaomoji', palette={{95,61,171},{255,99,187},{107,255,223}}},
  {name='cat', palette={{64,54,79},{177,132,158},{250,211,167}}},
 }
 -- Original 28 x 12 dot sprite: pointed ears, sleepy eyes, paws, curled tail.
@@ -50,10 +51,39 @@ local function stipple(col, row, sample)
  end end
  return mask==0 and ' ' or utf8.char(0x2800+mask),count>0 and light/count or 0
 end
+-- Whole stickers sit above and below the trace. Keep every glyph one cell
+-- wide so narrow terminals never split a face or push a marker off screen.
+local stickers = {
+ '✧ (≧▽≦) ✧', '(╯°□°)╯~ ┻━┻', '♡ (˶ᵔ ᵕ ᵔ˶) ♡', 'ᕕ( ᐛ )ᕗ ≫',
+ '(ง •_•)ง', '✦ (☆ω☆) ✦', '┬─┬  (ಠ_ಠ)', 'ᓚᘏᗢ  zzz',
+}
+local reactions = {'✧˖°', '˚  +  ˚', '« bruh »', '✧*°', '♡  ♡', '!!?', '°˖✧', '« fr fr »'}
+function styles.sticker(index, face)
+ local pool = face and stickers or reactions
+ return pool[index % #pool + 1]
+end
+local function kaomoji(col, row, width, shift)
+ if row == 1 then
+  local beat = (col + shift) % 16
+  return pick('━━╱╲╱╲━━───✦───━', beat), beat == 11 and 1 or 0.15
+ end
+ local count = math.max(1, width // 16)
+ local slot = col * count // width
+ local start = (slot * width + count - 1) // count
+ local stop = ((slot + 1) * width + count - 1) // count
+ local index = slot + shift
+ local face = (slot + row // 2) % 2 == 0
+ local text = styles.sticker(index, face)
+ local offset = col - start - (stop - start - utf8.len(text)) // 2
+ if offset < 0 or offset >= utf8.len(text) then return ' ', 0 end
+ return pick(text, offset), face and (index % 3 == 0 and 0.5 or 1) or 0.42
+end
 function styles.cell(name, col, row, width, phase)
  local x = col / math.max(1,width-1)
  local shift = math.floor(phase*3)
- if name=='cat' then
+ if name=='kaomoji' then
+  return kaomoji(col,row,width,shift)
+ elseif name=='cat' then
   return stipple(col,row,function(px,py)
    local sx = px - (width * 2 - 30)
    if sx >= 0 and sx < 28 then

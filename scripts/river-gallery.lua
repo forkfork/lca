@@ -57,6 +57,7 @@ local titles = { velvet="VELVET LABYRINTH / woven curves, rose and cream", petri
  acid="ACID ESTUARY / fluorescent pools, stippled banks",
  pirate="PIRATE RADIO / ANSI mosaics, electric blocks", moonlit = "MOONLIT RIVER / slate, teal, pale cyan", estuary = "ESTUARY / indigo, turquoise, sand",
 	phosphor = "PHOSPHOR WATER / deep green, mint", dusk = "DUSK / plum, mauve, peach",
+	kaomoji = "KAOMOJI / mint faces, bubblegum chaos",
 	cat = "SLEEPY CAT / a quiet dot drawing",
 	fleuron = "FLEURON / engraved Braille acanthus, antique gold" }
 local book_names = {fleuron=true}

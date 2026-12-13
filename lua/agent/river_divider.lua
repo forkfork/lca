@@ -35,6 +35,15 @@ function river.names()
 	return names
 end
 
+function river.choose(preferred)
+	if preferred then
+		for _, design in ipairs(designs) do
+			if design.name == preferred then return preferred end
+		end
+	end
+	return designs[math.random(#designs)].name
+end
+
 local function caption(lines, trace, width, color, ascii)
 	if not trace then return end
 	local parts = { trace.calls .. " calls" }

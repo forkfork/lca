@@ -18,13 +18,28 @@ local function snapshot(value)
 	return copy
 end
 function Trace.new()
-	return setmetatable({ calls = {}, active = {}, seen = {}, count = 0, peak = 0, seconds = 0 }, Trace)
+	return setmetatable({ calls = {}, responses = {}, active = {}, seen = {}, count = 0, peak = 0, seconds = 0 }, Trace)
 end
+-- Keep only counters, never the response body or per-item attribution.
+function Trace:response(response)
+	if self.finished then return end
+	local usage = response._usage or {}
+	local input = tonumber(usage.prompt_tokens)
+	local cached = usage.cache_available == true and tonumber(usage.cached_tokens) or nil
+	self.responses[#self.responses + 1] = {
+		input = input, cached = cached, output = tonumber(usage.output_tokens),
+		reused = response._transport_reused == true,
+		requested = #(response._native_tool_calls or {}), started = 0,
+	}
+end
+
 function Trace:event(event, now)
 	if self.finished or not event or not event.name or event.phase == 'progress' then return end
 	local key = event.name .. ':' .. canonical(event.args or {})
 	local id = event.call_id and tostring(event.call_id)
 	if event.phase == 'start' then
+		local response = self.responses[#self.responses]
+		if response then response.started = response.started + 1 end
 		local call = { name = event.name, key = key, id = id, started = now, args = snapshot(event.args or {}),
 			repeated = self.seen[key], status = 'active', index = #self.calls + 1 }
 		self.seen[key] = call.index

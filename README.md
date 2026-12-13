@@ -212,7 +212,7 @@ archived under `.lca-sessions/`. Resuming keeps the launch model and credentials
 | **Ctrl-T** | Inspect tools, then return to the live river |
 | **Tab**, **↑/↓** in inspection | Select a tool and scroll its details |
 | `/tools on`, `/tools off` | Show or hide the detailed tool board |
-| `/river` | Inspect recorded activity, failures, and concurrency |
+| `/river` | Inspect tools, failures, concurrency, and per-response token and cache usage |
 | `/effect NAME` | Change the visual style |
 
 Tool inspection retains bounded argument/result previews: all active tools and
@@ -365,6 +365,11 @@ We excluded Claude and Gemini because we wanted to avoid risking an account ban 
 Each model ran two Python tasks once, adding a discount cap and editing one of three similar pipelines. Time and estimated cost cover both attempts, including failures. All models used low reasoning. [Per-task grades, token usage and timings](research/decisions/2026-12-04-six-model-coding.md).
 
 ## The terminal experience
+
+The divider after a turn with tool activity rotates through river styles.
+Run `lca --tui-effect kaomoji` or `LCA_RIVER_STYLE=kaomoji lca` for moving neon faces
+and table flips from startup. Switch live with `/effect kaomoji`.
+Preview the styles with `lua5.5 scripts/river-gallery.lua 80 --expressive --color`.
 
 Pin a launch effect with `--tui-effect NAME` or `LCA_TUI_EFFECT`. Use `/effect NAME`
 to change it live, `/effect manual` to stop rotation, and `/effect auto` to restore

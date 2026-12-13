@@ -156,6 +156,34 @@ test("assistant transcript wraps inside the riverbank including long links", fun
 	assert_eq(continuation_seen, true)
 end)
 
+test("river separates per-response cache hits from unknown usage and resets each turn", function()
+	local app = tui.App.new({ backend = fake_backend({ width = 120, height = 32 }) })
+	local lines
+	function app:commit_lines(rows) lines = table.concat(rows, "\n") end
+	app.state:submit("first")
+	local trace = app.state.river_trace
+	trace:response({ _usage = { prompt_tokens = 400, cached_tokens = 300, cache_available = true,
+		output_tokens = 12, raw_usage = { private = "hidden" } }, _transport_reused = true })
+	trace:response({ _usage = { prompt_tokens = 80, cached_tokens = 0, cache_available = true },
+		_native_tool_calls = { { name = "read" }, { name = "find" } } })
+	trace:event({ phase = "start", name = "read", call_id = "first" }, 0)
+	trace:event({ phase = "finish", name = "read", call_id = "first", result = {} }, 1)
+	trace:response({ _usage = { prompt_tokens = 80, cached_tokens = 0, cache_available = false } })
+	trace:response({})
+	trace:finish(1)
+	app:commit_river_details()
+	assert_contains(lines, "model #1 · 400 input · 300 cached (75.0%) · 100 uncached · 12 output")
+	assert_contains(lines, "reused connection")
+	assert_contains(lines, "model #2 · 80 input · 0 cached (0.0%)")
+	assert_contains(lines, "2 tools requested · 1 started")
+	assert_contains(lines, "model #3 · 80 input · cache unknown")
+	assert_contains(lines, "model #4 · ? input · cache unknown")
+	assert_eq(trace.responses[1].raw_usage, nil)
+	app.state:submit("next")
+	app:commit_river_details()
+	assert_eq(lines:find("model #", 1, true), nil)
+end)
+
 test("public work updates enter live scrollback without hidden protocol or duplicate finals", function()
 	local backend = fake_backend({ width = 100, height = 32 })
 	local app = tui.App.new({ backend = backend })

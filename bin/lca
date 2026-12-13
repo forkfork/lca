@@ -97,8 +97,8 @@ local function usage(code)
 	local output = code == 0 and io.stdout or io.stderr
 	output:write([[
 Usage:
-  lca [--tui-effect drift|mycelium|cytoplasm|ink|duet|contours|squall|auto] [--tool-stage|--no-tool-stage] [options]
-  lca repl [--tui-effect drift|mycelium|cytoplasm|ink|duet|contours|squall|auto] [--tool-stage|--no-tool-stage] [options]
+  lca [--tui-effect drift|mycelium|cytoplasm|ink|duet|contours|squall|nightfall|kaomoji|auto] [--tool-stage|--no-tool-stage] [options]
+  lca repl [--tui-effect drift|mycelium|cytoplasm|ink|duet|contours|squall|nightfall|kaomoji|auto] [--tool-stage|--no-tool-stage] [options]
   lca run <prompt> [--verify command] [--model model] [--credentials path] [--reasoning effort] [--service-tier tier]
   lca sandbox [--auto] ["task"]    run one task in an AWS MicroVM
   lca fg | local [--discard] | collect <directory> | stop [--discard] | recover

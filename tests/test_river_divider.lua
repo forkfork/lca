@@ -34,6 +34,20 @@ end
 local hostile = river.render({ seed = '\27[2J\n', width = 72 })
 assert(not table.concat(hostile):find('\27', 1, true), 'seed leaked into output')
 assert(not pcall(river.render, { status = 'invented success' }))
+assert(seen.kaomoji and river.choose('kaomoji') == 'kaomoji')
+assert(seen[river.choose('unknown')], 'invalid preference must fall back to rotation')
+local columns = require('agent.ui.width').string
+for _, width in ipairs({32, 39, 63, 80, 121, 500}) do
+ local opts = {width=width, design='kaomoji', seed='gallery', turn=12}
+ local art = river.render(opts)
+ assert(art[1]:find('(╯°□°)╯~ ┻━┻',1,true))
+ opts.trace = {calls=2, peak=1, failed=1, repeated=0, unfinished=1, deferred=0,
+  seconds=1, events={{status='failed'}, {status='unfinished'}}}
+ local traced = river.render(opts)
+ assert(traced[1]==art[1] and traced[3]==art[3], 'trace damaged a face')
+ assert(traced[2]:find('!',1,true) and traced[2]:find('?',1,true))
+ for row=1,3 do assert(columns(traced[row])==width) end
+end
 -- The cat is a static dot drawing, not phase-shifted or dependent on ANSI color.
 local styles = require('agent.river_styles')
 assert(seen.cat, 'cat missing from the turn divider rotation')

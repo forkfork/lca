@@ -32,6 +32,7 @@ end
 local function buffer_view(buffer, row_offset, height)
 	local view = { width = buffer.width, height = height }
 	function view:set(row, col, char, style)
+		if row < 1 or row > height then return self end
 		buffer:set(row + row_offset, col, char, style)
 		return self
 	end
@@ -40,6 +41,7 @@ local function buffer_view(buffer, row_offset, height)
 		return self
 	end
 	function view:write(row, col, text, style, max_width)
+		if row < 1 or row > height then return self end
 		buffer:write(row + row_offset, col, text, style, max_width)
 		return self
 	end
@@ -469,8 +471,7 @@ end
 function State:submit(text)
 	self.turn_sequence = self.turn_sequence + 1
 	self.river_trace = RiverTrace.new()
-	local river_designs = river_divider.names()
-	self.river_design = river_designs[math.random(#river_designs)]
+	self.river_design = river_divider.choose(os.getenv("LCA_RIVER_STYLE"))
 	self.prompt = compact_text(text, 240)
 	self.assistant_stream = ""
 	self.failure = nil
@@ -1552,7 +1553,7 @@ function App.new(opts)
 	opts = opts or {}
 	local backend = opts.backend or lcatui.backends.posix.new()
 	local effect_random = opts.effect_random or math.random
-	local requested_effect = opts.effect or "auto"
+	local requested_effect = opts.effect or (os.getenv("LCA_RIVER_STYLE") == "kaomoji" and "kaomoji" or "auto")
 	local effect_auto = requested_effect == "auto"
 	local effect = effect_auto and EFFECT_NAMES[effect_random(#EFFECT_NAMES)] or requested_effect
 	if not tui_effects.known(effect) then
@@ -1850,6 +1851,23 @@ function App:advance(frame_dt)
 		center_y = listening and world_rows * 0.64 or world_rows * 0.5,
 		vortices = vortices,
 	}
+	if self.effect == "kaomoji" or self.effect_transition_from == "kaomoji" then
+		scene.work = {}
+		scene.streaming = self.state.mode == "streaming"
+		-- Give fast tools a moment on screen, behind any calls still running.
+		for _, tool in ipairs(visible_tools) do
+			if tool.status == "active" then scene.work[#scene.work + 1] = tool.name end
+		end
+		for _, tool in ipairs(visible_tools) do
+			if tool.finished_at and tool.finished_at >= (self.state.turn_started_at or 0)
+				and state_now - tool.finished_at < 1.3 then
+				scene.work[#scene.work + 1] = tool.name
+				if tool.status == "ok" and not scene.handoff then
+					scene.handoff = { desk = #scene.work, age = state_now - tool.finished_at }
+				end
+			end
+		end
+	end
 	flow:step(visual_dt, scene)
 	if self.effect == "duet" or self.effect_transition_from == "duet" then
 		scene.tools, scene.turn = self.state.tools, self.state.turn_sequence
@@ -1876,6 +1894,7 @@ function App:advance(frame_dt)
 	local completion_age = state_now - (self.state.assistant_completed_at or state_now)
 	self.celebration_active = not self.state.failure and self.state.completion_summary ~= nil
 		and completion_age >= 0.68 and completion_age <= 0.68 + 1.05
+	scene.celebrating = self.celebration_active
 	scene.core_x, scene.core_y, scene.threshold = width * 0.5, world_rows * 0.47, 0.13
 	scene.style = rgb(math.floor(self.palette.r + 0.5), math.floor(self.palette.g + 0.5), math.floor(self.palette.b + 0.5))
 	self.frame = {
@@ -1915,7 +1934,7 @@ function App:draw()
 	local buffer = buffer_view(screen, flow_top - 1, world_rows)
 	buffer:fill(1, 1, world_rows, width, " ", field_style)
 	local effect_context = {
-		flow = flow, scene = scene, time = self.flow_time, duet = self.duet,
+		flow = flow, scene = scene, time = self.flow_time, duet = self.duet, seed = self.river_seed,
 	}
 	if self.effect_transition_from then
 		local progress = clamp(self.effect_transition_age / 0.72, 0, 1)
@@ -1935,6 +1954,13 @@ function App:draw()
 		tui_effects.render(self.effect, buffer, effect_context)
 	end
 
+	-- Reserve the bottom two rows for the desks, even during parallel calls.
+	local full_buffer = buffer
+	if self.effect == "kaomoji" and tui_effects.kaomoji_working(scene) and world_rows > 2 then
+		world_rows = world_rows - 2
+		buffer = buffer_view(screen, flow_top - 1, world_rows)
+		foreground_streams, foreground_set, ordered_streams, foreground_rows = conduct_streams(ordered_streams, world_rows)
+	end
 	local function transfer_point(endpoint)
 		if endpoint.kind == "core" then return width * 0.5, (world_rows + 1) * 0.5 end
 		if endpoint.kind == "file" then
@@ -2077,6 +2103,7 @@ function App:draw()
 		draw_flywheel(buffer, width, world_rows, flywheel, self.flow_time)
 	end
 
+	buffer, world_rows = full_buffer, full_buffer.height
 	living_divider(screen, top_divider_row, width, frame.current_label, frame.current_kind, self.flow_time,
 		frame.previous_label, frame.molt_progress, self.state.plan)
 	if self.inspector_open then
@@ -2407,7 +2434,7 @@ function App:commit_river(status)
 	local width = select(1, self:_size())
 	local lines = river_divider.render({ width = width, color = self.backend:supports_color(),
 		seed = self.river_seed or "lca", turn = self.state.turn_sequence, status = status,
-		design = self.state.river_design,
+		design = self.effect == "kaomoji" and "kaomoji" or self.state.river_design,
 		trace = self.state.river_trace:summary() })
 	lines[#lines + 1] = ""
 	return self:commit_lines(lines)
@@ -2433,6 +2460,20 @@ function App:commit_river_details()
 	emit("╭ ", "river › turn " .. self.state.turn_sequence, TRANSCRIPT_STYLES.heading)
 	emit("│ ", string.format("%d calls · %d failed · %d same args · %.2fs in tools",
 		summary.calls, summary.failed, summary.repeated, summary.seconds))
+	for index, sample in ipairs(trace.responses) do
+		local cache = "cache unknown"
+		if sample.input and sample.input > 0 and sample.cached then
+			cache = string.format("%d cached (%.1f%%) · %d uncached",
+				sample.cached, 100 * sample.cached / sample.input, sample.input - sample.cached)
+		end
+		local tools = ""
+		if sample.requested > 0 or sample.started > 0 then
+			tools = string.format(" · %d tools requested · %d started", sample.requested, sample.started)
+		end
+		emit("│ ", string.format("model #%d · %s input · %s · %s output%s%s",
+			index, sample.input or "?", cache, sample.output or "?",
+			sample.reused and " · reused connection" or "", tools))
+	end
 	for _, call in ipairs(trace.calls) do
 		emit("│ ", "")
 		emit("├ ", string.format("#%d  %s · %s · %.2fs", call.index, call.name, call.status, call.elapsed or 0),
@@ -2801,6 +2842,7 @@ function tui.run(options)
 		effect = options.tui_effect or os.getenv("LCA_TUI_EFFECT"),
 		tool_stage = tool_stage,
 	})
+	app.river_seed = session.id
 	local background = require("agent.background")
 	app.submitted = background.load_queue(session)
 	app.on_queue = function(queue) background.save_queue(session, queue) end
@@ -2920,6 +2962,7 @@ function tui.run(options)
 						{
 							cancelled = function() return app.cancel_requested end,
 							on_response = function(response)
+								app.state.river_trace:response(response)
 								app:commit_work_update(response)
 								app:pump()
 							end,
