@@ -8,7 +8,10 @@ pcall(require, "luarocks.loader")
 local function usage()
 	io.stderr:write([[
 Usage:
-  lua bin/agent.lua [prompt] [--model model] [--credentials path] [--reasoning effort] [--service-tier tier]
+  lua bin/agent.lua [prompt] [--verify command] [--model model] [--credentials path] [--reasoning effort] [--service-tier tier]
+
+--verify runs the specified shell command after successful file edits.
+Use a repeatable command in a trusted workspace. The model sees the command.
 
 Example:
   lua bin/agent.lua "List the files in this directory conceptually; do not run tools yet." --reasoning low
@@ -30,10 +33,16 @@ local options = {
 	service_tier = nil,
 }
 
+local verify_command
 local index = 2
 while index <= #arg do
 	if arg[index] == "--credentials" then
 		options.credentials_path = arg[index + 1]
+		index = index + 2
+	elseif arg[index] == "--verify" then
+		local command = arg[index + 1]
+		if verify_command or not command or not command:find("%S") or command:match("^%s*%-%-") then usage() end
+		verify_command = command
 		index = index + 2
 	elseif arg[index] == "--model" then
 		options.model = assert(arg[index + 1], "--model requires a model id")
@@ -63,8 +72,8 @@ local session_module = require("agent.session")
 
 local ok, result = pcall(function()
 	local session = session_module.create(options)
-	session:add_user(prompt)
-	return agent.run_session(session)
+	session:add_user(require("agent.verification").prompt(prompt, verify_command))
+	return agent.run_session(session, nil, nil, nil, nil, {verify_command = verify_command})
 end)
 
 if not ok then

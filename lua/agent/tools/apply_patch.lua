@@ -15,6 +15,7 @@ function M.execute(args, context)
   if args.type ~= 'create_file' and args.type ~= 'update_file' and args.type ~= 'delete_file' then
    return failure('unknown patch operation')
   end
+  if args.type == 'delete_file' and args.content ~= nil then return failure('delete_file needs only path') end
   local target = path.resolve(args.path, context.cwd)
   local stat, stat_error, stat_code = uv.fs_lstat(target)
   if not stat and stat_code ~= 'ENOENT' then return failure(stat_error) end
@@ -32,11 +33,20 @@ function M.execute(args, context)
    if not ok then return failure(err) end
    return { is_error = false, content = 'Deleted ' .. args.path, summary = 'deleted ' .. args.path }
   end
-  if type(args.diff) ~= 'string' then return failure('diff must be a string') end
-  local ok, content = pcall(diff_parser.apply, original, args.diff,
-   args.type == 'create_file' and 'create' or 'default')
-  if not ok then return failure(content) end
-  local candidate = { content = content }
+  local candidate = {}
+  if args.content ~= nil then
+   if args.type ~= 'create_file' or type(args.content) ~= 'string' or args.diff ~= nil then
+    return failure('Use content alone for create_file and diff alone for update_file')
+   end
+   candidate.content = args.content
+  else
+   -- Preserve plus-prefixed creation diffs from earlier sessions.
+   if type(args.diff) ~= 'string' then return failure('diff must be a string') end
+   local ok, content = pcall(diff_parser.apply, original, args.diff,
+    args.type == 'create_file' and 'create' or 'default')
+   if not ok then return failure(content) end
+   candidate.content = content
+  end
   if args.type == 'create_file' then
    local content = candidate.content
    if content ~= '' and content:sub(-1) ~= '\n' then content = content .. '\n' end

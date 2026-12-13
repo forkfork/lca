@@ -19,6 +19,26 @@ local function test(name, fn)
  tests = tests + 1
 end
 
+test('literal creation keeps prefixes and whitespace and refuses ambiguous input', function()
+ local function literal(file, text, diff, kind)
+  return tool.execute({type=kind or 'create_file', path=file, content=text, diff=diff}, {cwd=dir})
+ end
+ local text = '+++ b/notes\n keep\n++ready\n\n\tend'
+ assert(not literal('literal.txt', text).is_error)
+ check(fs.read_file(dir .. '/literal.txt'), text .. '\n')
+ assert(literal('literal.txt', 'overwrite').is_error)
+ assert(literal('literal.txt', 'oops', nil, 'delete_file').is_error)
+ assert(literal('literal.txt', 'oops', '@@\n- keep\n+other', 'update_file').is_error)
+ check(fs.read_file(dir .. '/literal.txt'), text .. '\n')
+ assert(literal('ambiguous.txt', 'raw', '+patch').is_error)
+ assert(literal('ambiguous.txt', {}).is_error)
+ assert(not uv.fs_lstat(dir .. '/ambiguous.txt'))
+ assert(literal('syntax.py', 'def broken(').is_error)
+ assert(not uv.fs_lstat(dir .. '/syntax.py'))
+ assert(not literal('empty.txt', '').is_error)
+ check(fs.read_file(dir .. '/empty.txt'), '')
+end)
+
 test('create, multiple hunks, EOF, delete, and errors preserve bytes', function()
  assert(not apply('create_file', 'a.txt', '+first\n+middle\n+last').is_error)
  check(fs.read_file(dir .. '/a.txt'), 'first\nmiddle\nlast\n')

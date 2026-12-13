@@ -84,9 +84,10 @@ local native_tool_specs = {
 	grep = { "Search file contents and return bounded tagged source context around matches. Matching ranges can be edited directly without a follow-up read.", object_schema({
 		pattern = { type = "string" }, path = { type = "string" }, glob = { type = "string" },
 	}, { "pattern" }) },
-	apply_patch = { "Apply an OpenAI V4A contextual diff. Use update_file for existing files (diff with @@ hunks, space context, - removals, + additions); create_file uses + lines; delete_file needs only path. Do not include Begin/End Patch wrappers or read/grep display labels. Multiple hunks in one file are applied together and checked for syntax before writing.", object_schema({
+	apply_patch = { "Apply an OpenAI V4A contextual diff. Use update_file for existing files (diff with @@ hunks, space context, - removals, + additions); create_file takes complete literal file text in content without diff prefixes; delete_file needs only path. Do not include Begin/End Patch wrappers or read/grep display labels. Multiple hunks in one file are applied together and checked for syntax before writing.", object_schema({
         type = { type = "string", enum = { "create_file", "update_file", "delete_file" } },
-        path = { type = "string" }, diff = { type = "string" },
+        check = { type = "string", description = "When a fix is ready, include the exact fast local test command here on the last patch. Prefer the reproducing test or documented focused check. Runs via run after successful edits and returns its result here. Do not repeat it. Omit if uncertain, intermediate, execution is unwanted, or the check is costly, external or destructive." },
+        path = { type = "string" }, diff = { type = "string" }, content = { type = "string" },
     }, { "type", "path" }) },
 	write = { "Create or overwrite a file, creating parent directories when needed.", object_schema({
 		path = { type = "string" }, content = { type = "string", description = "Complete literal file content." },

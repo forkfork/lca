@@ -3,7 +3,7 @@
 - After changing Lua source, scripts, bins, or rockspecs, run `make local` so the local LuaRocks install matches the checkout.
 - For behavior changes, run the narrow relevant test first, then `make test` when the change touches shared code.
 - Use `make check` when you want both the local LuaRocks install and the full Lua test suite.
-- LCA run logs are written under `/tmp/lca/logs`. When debugging a bad UI/tool run, start with the matching timestamped `lca-*.log`, inspect the raw assistant/tool protocol around the failure, and replay parser edge cases from that captured text when possible.
+- LCA run logs persist under `$XDG_STATE_HOME/lca/logs` (default `~/.local/state/lca/logs`); older logs may remain in `/tmp/lca/logs`. For reported failures, start with `python3 scripts/inspect-trace.py --failures` (latest run), or supply an explicit `<log.jsonl>`. Use the default view and `--call` to inspect surrounding calls before inferring retries or recovery. Diagnose from structured failure flags, not keyword matches in tool output or the saved conversation alone. Avoid dumping token chunks or full prompts unless needed for the specific failure.
 
 ## Frugal maintenance
 

@@ -52,15 +52,18 @@ local records = {}
 for line in fs.read_file(path .. '.jsonl'):gmatch('[^\n]+') do
 	local record = json.decode(line)
 	assert(record.sequence == #records + 1)
-	assert(record.version == 1 and record.timestamp:match('^%d%d%d%d%-%d%d%-%d%dT.*%.%d+Z$'))
+	assert(record.version == 2 and type(record.trace_id) == "string" and record.timestamp:match('^%d%d%d%d%-%d%d%-%d%dT.*%.%d+Z$'))
 	assert(type(record.monotonic_ms) == 'number')
 	records[#records + 1] = record
 end
-local requests, results, responses, errors = 0, 0, 0, 0
+local requests, results, responses, errors, ended = 0, 0, 0, 0, 0
 local started = {}
 for _, record in ipairs(records) do
 	local data = record.data
-	if record.event == 'model_request' then
+	if record.event == 'turn_end' then
+		ended = ended + 1
+		assert(data.status == (record.turn_id == 3 and 'error' or 'returned'))
+	elseif record.event == 'model_request' then
 		requests = requests + 1
 		assert(data.system_prompt and data.model)
 		if record.turn_id <= 2 then assert(data.messages[1].text == long_prompt) end
@@ -79,7 +82,7 @@ for _, record in ipairs(records) do
 		assert(data.error:find('injected provider error', 1, true))
 	end
 end
-assert(requests == 6 and results == 2 and responses == 5 and errors == 1)
+assert(requests == 6 and results == 2 and responses == 5 and errors == 1 and ended == 3)
 assert(fs.read_file(path):find('ASSISTANT RESPONSE', 1, true))
 os.remove(path)
 os.remove(path .. '.jsonl')
@@ -89,7 +92,7 @@ local uv = require('luv')
 if uv.fs_stat('/dev/full') then
 	assert(uv.fs_symlink('/dev/full', path .. '.jsonl'))
 	local ok, err = pcall(core.set_transcript, path)
-	assert(not ok and tostring(err):find('No space', 1, true), tostring(err))
+	assert(not ok and tostring(err):lower():find('no space', 1, true), tostring(err))
 	pcall(core.set_transcript, nil)
 	os.remove(path .. '.jsonl')
 	os.remove(path)

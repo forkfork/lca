@@ -162,6 +162,29 @@ lca run "add the feature" --reasoning low
 lca repl
 ```
 
+Ask for a fix in ordinary language. When the model knows a fast local check,
+it can attach the command to the last patch and see the result with the edit.
+No setup is needed. The model can also run tests separately. If the right
+check is unclear, it can leave the command out.
+
+For one-shot scripts, `--verify` takes precedence over a model-selected patch check.
+
+```bash
+lca run "Fix the parser" --verify 'python3 -B -m unittest -v tests.test_parser'
+```
+
+LCA runs this shell command in the workspace after each successful file-edit
+batch and includes the result with the edit. Each check counts toward the
+tool budget. Batches with a failed tool, a shell command or a job action
+skip automatic verification. Read-only batches never trigger it. A cancelled
+task or an exhausted budget can leave an edit unverified. The model can still
+run other checks. For verbose Python unittest results, LCA summarizes routine
+passing lines while retaining failures and the final summary.
+
+Use this only with trusted code and a fast, safe command that can run multiple
+times on intermediate changes. The model sees the command. Keep credentials
+out of it. The option applies to this invocation only.
+
 Interactive startup is fresh. Enter `/resume` to load the previous conversation.
 The latest project session lives in `.lca-session.json`; replaced sessions are
 archived under `.lca-sessions/`. Resuming keeps the launch model and credentials.
@@ -352,11 +375,16 @@ On Linux, also run `python3 tests/test_tui_pty.py` with the LuaRocks environment
 loaded for real-terminal polling, backpressure, transcript writes, and clean exit.
 After terminal polling changes, restart LCA in a fresh terminal.
 
-Raw logs live under `/tmp/lca/logs`. Each readable `lca-*.log` has a matching
-`.log.jsonl` containing turn context, model requests/responses, tool arguments and
-results, and transport chunks before parsing. Authentication headers are excluded,
-but conversation and file contents remain: treat these logs as sensitive too.
-No automatic reviewer or research model runs.
+Raw logs persist under `$XDG_STATE_HOME/lca/logs` (default `~/.local/state/lca/logs`).
+Each readable `lca-*.log` has an append-only `.log.jsonl` with run/turn/call IDs,
+model exchanges, tool results and transport chunks. Action boundaries are synced
+to disk; token chunks do not force individual syncs. `--transcript`/`LCA_LOG`
+override the path, and `/tmp/lca.log` remains a best-effort latest-log symlink.
+Authentication headers are excluded, but conversation and file contents remain
+private local evidence, not automatically redacted data. No model receives extra
+context or runs automatically. Use `scripts/inspect-trace.py` for bounded debugging
+and `scripts/export-routing-data.py` for offline weak-label datasets; see
+[trace storage and dataset contracts](docs/trace-datasets.md).
 
 The terminal runtime is in `lua/agent/ui/`; agent-facing layout and interaction are
 in `lua/agent/tui.lua`. See `docs/architecture.md` for the module layout. The eval
@@ -375,10 +403,17 @@ especially [Alternatives for the EDIT tool of LLM agents](https://antirez.com/ne
 That implementation, tests, and experiment adapters are preserved in
 [the tagged-edit archive](research/archive/tagged-edit-20260918/README.md).
 
-Production uses `apply_patch`, a JSON function accepting `type`, `path`, and
-`diff`: `update_file` applies V4A contextual hunks, `create_file` accepts plus
-lines, and `delete_file` removes the target. Combine changes to one file into
-one operation; all hunks and syntax checks finish before update writes begin.
+Production uses the JSON function `apply_patch`. Each operation takes a `type`
+and a `path`.
+
+- `create_file` takes complete literal text in `content`. Preserve indentation
+  and leading plus signs. A missing final newline is added to nonempty files.
+  Existing targets are protected. Older callers can still send plus-prefixed
+  lines in `diff`. Supply only one of these fields.
+- `update_file` takes V4A contextual hunks in `diff`. Combine changes to one
+  file into one operation. All hunks and syntax checks finish before writing.
+- `delete_file` needs only the operation type and path.
+
 Read/grep tags remain display labels and must not appear in patch content.
 Context matching replaces explicit tag validation, so include enough unchanged
 context to distinguish repeated text. This is the tested function adapter, not

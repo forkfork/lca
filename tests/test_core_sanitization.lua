@@ -706,6 +706,106 @@ test("false tool protocol apology is ignored after tool results", function()
 	end
 end)
 
+test("recovery hints once per unchanged command failure and resets on success", function()
+	local path = os.tmpname()
+	local states = { "a", "b", "b", "b", "ok", "b", "b" }
+	provider_calls = 0
+	provider_response = function()
+		local state = states[provider_calls]
+		if not state then return "Still blocked." end
+		local f = assert(io.open(path, "w"))
+		f:write(state, "\n")
+		f:close()
+		return '<tool_call name="run">\n{"command":"cat ' .. path .. ' && grep -q ok ' .. path .. '"}\n</tool_call>'
+	end
+	local session = session_module.create({})
+	session.cwd = project_dir
+	session:add_user("check the fixture")
+	core.run_session(session)
+	os.remove(path)
+	local hints, attempts = {}, 0
+	for _, message in ipairs(session.messages) do
+		local text = message.text or ""
+		if text:find('<tool_result name="run"', 1, true) then
+			attempts = attempts + 1
+			if text:find("[LCA recovery]", 1, true) then hints[#hints + 1] = attempts end
+		end
+	end
+	assert(attempts == #states and table.concat(hints, ",") == "3,7", "unexpected hints: " .. table.concat(hints, ","))
+end)
+
+test("unchanged failures after edits appear only in the trace", function()
+	local target, log = os.tmpname(), os.tmpname()
+	local f = assert(io.open(target, "w"))
+	f:write("FAIL x (0.1s)\n")
+	f:close()
+	provider_calls = 0
+	provider_response = function()
+		if provider_calls > 5 then return "Still blocked." end
+		if provider_calls % 2 == 1 then
+			return '<tool_call name="run">\n{"command":"cat ' .. target .. ' && grep -q PASS ' .. target .. '"}\n</tool_call>'
+		end
+		local n = provider_calls // 2
+		local args = {type="update_file", path=target,
+			diff=("@@\n-FAIL x (0.%ds)\n+FAIL x (0.%ds)"):format(n,n+1)}
+		return '<tool_call name="apply_patch">\n' .. require("agent.util.json").encode(args) .. '\n</tool_call>'
+	end
+	local session = session_module.create({})
+	session.cwd = project_dir
+	session:add_user("check the fixture after each edit")
+	core.set_transcript(log)
+	local ok, err = pcall(core.run_session, session)
+	core.set_transcript(nil)
+	local trace = require("agent.util.fs").read_file(log .. ".jsonl")
+	os.remove(target)
+	os.remove(log)
+	os.remove(log .. ".jsonl")
+	assert(ok, err)
+	local _, count = trace:gsub("unchanged_failure_after_edits", "")
+	assert(count == 1, "expected one observation, got " .. count)
+	for _, message in ipairs(session.messages) do
+		assert(not (message.text or ""):find("[LCA recovery]", 1, true))
+	end
+end)
+
+test("patch recovery tracks context misses per file and resets after a successful edit", function()
+	local target, other = os.tmpname(), os.tmpname()
+	for _, path in ipairs({ target, other }) do
+		local f = assert(io.open(path, "w"))
+		f:write("old\n")
+		f:close()
+	end
+	local attempts = {
+		{ target, "missing" }, { other, "missing" }, { target, "another", "\n*** End of File" },
+		{ target, "still missing" }, { target, "old" }, { target, "old" },
+		{ target, "old" }, { other, "old" },
+	}
+	provider_calls = 0
+	provider_response = function()
+		local attempt = attempts[provider_calls]
+		if not attempt then return "Finished checks." end
+		local args = { type = "update_file", path = attempt[1], diff = "@@\n-" .. attempt[2] .. "\n+new" .. (attempt[3] or "") }
+		return '<tool_call name="apply_patch">\n' .. require('agent.util.json').encode(args) .. '\n</tool_call>'
+	end
+	local session = session_module.create({})
+	session.cwd = project_dir
+	session:add_user("edit the fixtures")
+	core.run_session(session)
+	local contents = require('agent.util.fs').read_file(target)
+	os.remove(target)
+	os.remove(other)
+	local hints, count = {}, 0
+	for _, message in ipairs(session.messages) do
+		local text = message.text or ""
+		if text:find('<tool_result name="apply_patch"', 1, true) then
+			count = count + 1
+			if text:find("[LCA recovery]", 1, true) then hints[#hints + 1] = count end
+		end
+	end
+	assert(contents == "new\n" and count == #attempts)
+	assert(table.concat(hints, ",") == "3,7", "unexpected hints: " .. table.concat(hints, ","))
+end)
+
 test("normal mode preserves recovery tools after a late verification failure", function()
 	provider_calls = 0
 	last_request = nil

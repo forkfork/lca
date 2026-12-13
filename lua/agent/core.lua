@@ -8,7 +8,9 @@ local path_util = require("agent.util.path")
 local json = require("agent.util.json")
 local uv = require("luv")
 local operational_state = require("agent.operational_state")
+local progress_tracker = require("agent.progress")
 
+local verification = require("agent.verification")
 local core = {}
 
 local MAX_TOOL_STEPS = 40
@@ -120,48 +122,37 @@ local function get_provider(credentials_path)
 	return provider
 end
 
--- Transcript logging
-local transcript_file = nil
-local structured_file = nil
+-- Transcript logging: stable run IDs, append-only storage and durable boundaries.
+local trace_log = require("agent.trace_log")
+local transcript_writer = nil
 local trace_sequence, trace_turn = 0, 0
-
-local function checked_log_write(file, text)
-	assert(file:write(text))
-	assert(file:flush())
-end
-
 local function trace(kind, data)
-	if not structured_file then return end
+	if not transcript_writer then return end
 	trace_sequence = trace_sequence + 1
 	local seconds, micros = uv.gettimeofday()
-	checked_log_write(structured_file, json.encode({
-		version = 1, sequence = trace_sequence, event = kind,
+	transcript_writer:event({
+		sequence = trace_sequence, event = kind,
 		timestamp = os.date("!%Y-%m-%dT%H:%M:%S", seconds) .. string.format(".%06dZ", micros),
 		monotonic_ms = uv.hrtime() / 1000000, turn_id = trace_turn, data = data,
-	}) .. "\n")
+	})
 end
-
 function core.set_transcript(path)
-	local old_text, old_structured = transcript_file, structured_file
-	transcript_file, structured_file = nil, nil
-	local text_ok, text_err, structured_ok, structured_err = true, nil, true, nil
-	if old_text then text_ok, text_err = old_text:close() end
-	if old_structured then structured_ok, structured_err = old_structured:close() end
-	assert(text_ok, text_err)
-	assert(structured_ok, structured_err)
+	if transcript_writer then
+		local writer = transcript_writer
+		local ok, err = pcall(trace, "log_close", {})
+		transcript_writer = nil
+		local closed, close_err = pcall(writer.close, writer)
+		assert(ok, err); assert(closed, close_err)
+	end
 	if path then
-		local file = assert(io.open(path, "w"))
-		local sidecar, err = io.open(path .. ".jsonl", "w")
-		if not sidecar then file:close(); error(err) end
-		transcript_file, structured_file = file, sidecar
+		transcript_writer = trace_log.open(path)
 		trace_sequence, trace_turn = 0, 0
-		trace("log_open", { readable_path = path, pid = uv.getpid(), cwd = uv.cwd() })
+		trace("log_open", { readable_path = path, pid = uv.getpid(), cwd = uv.cwd(),
+			recovered_tail = transcript_writer.recovered_tail, durability = "fsync_action_boundaries" })
 	end
 end
-
 local function log(fmt, ...)
-	if not transcript_file then return end
-	checked_log_write(transcript_file, string.format(fmt, ...) .. "\n")
+	if transcript_writer then transcript_writer:text(string.format(fmt, ...) .. "\n") end
 end
 
 function core.debug_log(fmt, ...)
@@ -182,7 +173,7 @@ function core.complete_logged(provider, request, on_token, model_call_id)
 		tool_scope = request.tool_scope, system_prompt = request.system_prompt, messages = request.messages,
 		native_tool_pair_closure = request.native_tool_pair_closure })
 	local previous_protocol = request.on_protocol
-	if structured_file then
+	if transcript_writer then
 		request.on_protocol = function(kind, data)
 			trace(kind, { model_call_id = model_call_id, payload = data })
 			if previous_protocol then previous_protocol(kind, data) end
@@ -349,15 +340,52 @@ local function recent_read_keys(session)
 	return keys
 end
 
-function core.run_session(session, on_token, on_tool, on_thinking, on_wait, control)
+-- Compare complete command failures across model rounds, not parallel siblings.
+local function repeated_failure(history, tc, result, step)
+	if tc.name ~= "run" or not tc.args or not tc.args.command then return false end
+	local command = tc.args.command
+	local previous = history[command]
+	if not result.is_error or not (result.summary or ""):match("^exit %d+$") then
+		history[command] = nil
+	elseif previous and previous.summary == result.summary and previous.output == result.content then
+		if previous.step ~= step and not previous.warned then
+			previous.warned = true
+			return true
+		end
+	else
+		history[command] = { step = step, summary = result.summary, output = result.content }
+	end
+	return false
+end
+
+local function repeated_context_miss(history, tc, result, step, cwd)
+	if not FILE_MUTATION_TOOLS[tc.name] or type((tc.args or {}).path) ~= "string" then return false end
+	local target = file_target(tc, cwd)
+	if not target then return false end
+	local output = result.content or ""
+	if not result.is_error then
+		history[target] = nil
+	elseif tc.name == "apply_patch" and tc.args.type == "update_file" then
+		local previous = history[target]
+		if not (output:match("^Invalid Context %d+:") or output:match("^Invalid EOF Context %d+:")) then
+			history[target] = nil
+		elseif not previous then
+			history[target] = { step = step }
+		elseif previous.step ~= step and not previous.warned then
+			previous.warned = true
+			return true
+		end
+	end
+	return false
+end
+
+local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait, control)
 	require("agent.background").assert_local(session)
 	local provider = get_provider(session.credentials_path)
 	local events = {}
 	local turn_clock_ns = uv.hrtime()
 	control = control or {}
-	trace_turn = trace_turn + 1
 	operational_state.begin_turn(session)
-	trace("turn_start", { session_id = session.id, cwd = session.cwd, messages = session.messages })
 
 	log_separator("SESSION START")
 	log("Messages in context: %d", #session.messages)
@@ -367,6 +395,9 @@ function core.run_session(session, on_token, on_tool, on_thinking, on_wait, cont
 	local last_response_meta = nil
 	local normal_budget_warned = false
 	local normal_recovery_activated = false
+	local command_failures = {}
+	local observe_progress = progress_tracker.new()
+	local context_misses = {}
 	local normal_closure_activated = false
 	local false_protocol_apology_retries = 0
 	local requested_task = last_user_text(session)
@@ -891,21 +922,62 @@ function core.run_session(session, on_token, on_tool, on_thinking, on_wait, cont
 				on_wait = on_wait,
 			}, batch_on_tool)
 			last_batch_tool_executions = #batch
+			observe_progress(batch, batch_results, FILE_MUTATION_TOOLS, trace)
 
-			local batch_failed = false
+			local verify_index, check_result
+			local verify_command = control.verify_command
+			if (verify_command or not session.tool_scope) and not is_cancelled() and total_tool_executions < max_tool_steps then
+				verify_index = verification.after(batch, batch_results, FILE_MUTATION_TOOLS, READ_ONLY_TOOLS)
+			end
+			if verify_index and not verify_command then
+				local edit = batch[verify_index]
+				verify_command = edit.name == "apply_patch" and edit.args.check
+				if type(verify_command) ~= "string" or not verify_command:find("%S") or verify_command:find("%z") then
+					verify_index = nil
+				end
+			end
+			if verify_index then
+				local check = {
+					name = "run", args = { command = verify_command },
+					runtime_call_id = "verify-" .. model_call_id,
+				}
+				total_tool_executions = total_tool_executions + 1
+				last_batch_tool_executions = last_batch_tool_executions + 1
+				local results = parallel.execute_batch({check}, {
+					executor = session.executor, cwd = session.cwd, session = session,
+					cancelled = is_cancelled, on_wait = on_wait,
+				}, batch_on_tool)
+				check_result = results[1]
+				trace("automatic_verification", { model_call_id = model_call_id, call_id = check.runtime_call_id,
+					after_call_id = batch[verify_index].runtime_call_id, args = check.args, result = check_result })
+			end
+
+			local batch_failed = check_result and check_result.is_error or false
+			local batch_returned = 0
 			for i, tc in ipairs(batch) do
 				local result = batch_results[i]
 				if result then
+					batch_returned = batch_returned + 1
 					if result.is_error then batch_failed = true end
 					if FILE_MUTATION_TOOLS[tc.name] and not result.is_error then
 						had_successful_file_mutation = true
 					end
 					local msg = protocol.tool_result_message(tc.name, result, tc.args)
+					if check_result and i == verify_index then
+						msg = msg .. "\n[Automatic verification: " .. (check_result.summary or "unknown") .. "]\n"
+							.. verification.output(check_result)
+					end
+					if repeated_failure(command_failures, tc, result, step) then
+						msg = msg .. "\n[LCA recovery] Same command, exit status and output as before. Test a different explanation with a focused check or fix before retrying. If blocked, report the blocker."
+					elseif repeated_context_miss(context_misses, tc, result, step, session.cwd) then
+						msg = msg .. "\n[LCA recovery] Patch context missed twice in this file. Locate the intended block with a focused grep or read if needed. Rebuild a smaller hunk from current source, preserving whitespace and omitting display labels."
+					end
 					trace("tool_result", { model_call_id = model_call_id, call_id = tc.runtime_call_id,
 						model_index = i, name = tc.name, args = tc.args, result = result, model_message = msg })
 					session:add_tool_result(tc.name, msg, tc.native_call_id)
 				end
 			end
+			trace("tool_batch_end", {model_call_id=model_call_id, calls=#batch, returned=batch_returned, had_error=batch_failed})
 			if batch_failed
 				and not normal_recovery_activated
 				and total_tool_executions >= (MAX_TOOL_STEPS - NORMAL_TOOL_RESERVE)
@@ -1091,6 +1163,22 @@ function core.run_session(session, on_token, on_tool, on_thinking, on_wait, cont
 		_response_meta = last_response_meta,
 		_context_compactions = intra_turn_compactions,
 	}
+end
+
+-- The end marker describes control flow, never claims that the task was correct.
+function core.run_session(session, ...)
+	local started = uv.hrtime()
+	trace_turn = trace_turn + 1
+	trace("turn_start", { session_id = session.id, cwd = session.cwd, messages = session.messages })
+	local result = table.pack(pcall(run_session_impl, session, ...))
+	local value = result[2]
+	local status = not result[1] and "error" or (type(value) == "table" and value._cancelled and "cancelled" or "returned")
+	trace("turn_end", { session_id = session.id, status = status,
+		elapsed_ms = (uv.hrtime() - started) / 1000000,
+		error = not result[1] and tostring(value) or nil,
+		usage = result[1] and type(value) == "table" and value._turn_usage or nil })
+	if not result[1] then error(value, 0) end
+	return table.unpack(result, 2, result.n)
 end
 
 core._dependency_safe_prefix = dependency_safe_prefix
