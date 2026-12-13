@@ -163,8 +163,31 @@ tasks. Other workloads may behave differently.
 
 ## Let a session keep working in the cloud
 
-**LCA runs locally by default.** For one task in a disposable AWS MicroVM,
-use `/sandbox fix the failing tests` in LCA, or start a fresh task from your shell:
+LCA runs locally by default. Two reasons to move work to an AWS MicroVM are
+to keep a long task running while your laptop is off and to limit which
+credentials a project script can access.
+
+**Close your laptop during a long job.** Start a refactor or a test suite,
+then use `/bg`. Once the handoff completes, you can shut down your laptop.
+The agent and its tools run on AWS. Reconnect with `lca fg` and use `/local`
+to bring the session and changes home and terminate the VM. Return before
+the VM expires (eight hours by default). The model token can expire sooner.
+
+**Keep unrelated keys out of reach.** A build script running locally as
+your user may be able to read and send away SSH keys or AWS credentials
+from your home directory. With `/sandbox`, the script runs on a copy of
+the project. LCA leaves `~/.ssh`, `~/.aws` and the Codex refresh token on
+your laptop. You can review the resulting diff before applying it.
+
+The VM has internet access, its own AWS execution role and a temporary
+Codex access token. Code running there can still send out anything it can
+read, including secrets in project files, Git history or the conversation.
+Only use projects you can send to AWS, and review returned code before
+running it locally. See [what gets transferred](microvm/HANDOFF.md#project-and-credential-boundaries).
+
+### Run one task and review the changes
+
+Use `/sandbox fix the failing tests` in LCA, or start a fresh task from your shell:
 
 ```bash
 lca sandbox "Fix the failing tests"
@@ -176,17 +199,12 @@ with `lca local`. The original Git staging area stays intact. Use `/sandbox auto
 or `lca sandbox --auto` for [verified automatic return](microvm/HANDOFF.md#one-task-sandbox).
 This uploads project data to AWS and may incur charges.
 
-**Use `/cloud` to move your current session to an AWS Lambda MicroVM and keep
-working in the same terminal.** You stay attached automatically: keep chatting,
-queue more requests, and watch the same animations. The indicator turns orange,
-and the agent loop, model calls, and tool execution now run inside the MicroVM.
-Your project files, conversation, plan, and queued requests move with the agent.
+### Keep chatting while the work runs remotely
 
-Use `/bg` when you want to move the session to the cloud and drop back to your
-shell instead. You can close your laptop while the agent keeps working, freeing
-up your machine for other things. If already remote, `/bg` simply detaches.
-Run `lca fg` whenever you want to reconnect. Use `/local` to bring the session and
-its changes home, terminate the VM, and keep working locally.
+Use `/cloud` to move your current session to an AWS Lambda MicroVM and
+stay attached in the same terminal. Your project files, conversation, plan
+and queued requests move with the agent. The indicator turns orange. You
+can keep chatting, queue requests or use `/bg` to detach.
 
 This is experimental and needs an AWS account. The first `/cloud` or `/bg` builds a reusable
 LCA image and explains the extra wait; later handoffs reuse it. Backup storage is
