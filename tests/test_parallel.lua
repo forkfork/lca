@@ -279,7 +279,8 @@ run_test("defers same-batch job controls after job_start", function()
 	end)
 
 	assert_eq(results[1].is_error, false, "job_start should succeed")
-	assert_contains(results[1].summary, "started job_")
+	assert_contains(results[1].content, "started " .. results[1].job.id)
+	assert_eq(results[1].summary, "started " .. (results[1].job.name or results[1].job.id))
 	for i = 2, 4 do
 		assert_eq(results[i].is_error, false, "job control should be deferred")
 		assert_eq(results[i].summary, "job id pending")

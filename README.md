@@ -202,6 +202,14 @@ stdout/stderr logs live under `.lca/jobs` in the caller's project, even when the
 command runs in another directory. Tool responses abbreviate the command; the
 full command remains in `job.json`.
 
+New jobs also get a persistent silly name, such as `pending-a-vibe-1` or
+`approved-ish-2`. Names rotate through curated phrases; the store's job sequence
+provides the unique suffix. Use either the name or the original `job_1` ID in
+job tools' `id` field and slash commands (for example, `/job pending-a-vibe-1`).
+Names are saved, not regenerated on reload. Existing unnamed jobs keep working
+by ID, and job directories continue to use the original IDs. Names are scoped
+to the project job store, not globally unique.
+
 `job_wait` waits up to 30 seconds by default and returns early when the job
 finishes. The UI remains responsive, and cancelling a wait leaves the job running.
 Set `timeout_ms` to override the wait deadline, or to `0` for an immediate check;

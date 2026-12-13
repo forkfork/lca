@@ -34,9 +34,11 @@ end)
 
 test('lost supervisor does not leave an endless running wait', function()
  local job,cwd=fixture('lost','running')
+ job.name='previous-vocabulary-1'
  job.pid=2147483647; job.supervisor_pid=2147483647; assert(jobs.save(cwd,job))
- local result=assert(jobs.wait(cwd,job.id,{timeout_ms=0}))
+ local result=assert(jobs.wait(cwd,job.name,{timeout_ms=0}))
  assert(result.status=='lost', 'expected lost, got ' .. result.status)
+ assert(jobs.load(cwd,job.id).name=='previous-vocabulary-1')
  assert(result.exit_code==nil,'must not invent exit success')
 end)
 

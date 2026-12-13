@@ -82,6 +82,48 @@ test("job_start records output and exit status", function()
 	end
 end)
 
+test("persisted names work through tools and slash commands", function()
+	local cwd = tmp_dir .. "/named"
+	os.execute("mkdir -p " .. shell.quote(cwd))
+	local context = { cwd = cwd }
+	local result = job_start.execute({ command = "printf named-output" }, context)
+	assert(not result.is_error, result.content)
+	local id, name = result.job.id, result.job.name
+	assert(id == "job_1" and name == "pending-a-vibe-1")
+	assert(result.content:find(name, 1, true) and result.summary:find(name, 1, true))
+	local waited = job_wait.execute({ id = name, timeout_ms = 5000 }, context)
+	assert(not waited.is_error, waited.content)
+	assert(jobs.load(cwd, id).name == name)
+	assert(jobs.list(cwd)[1].name == name)
+	local reloaded = dofile(project_dir .. "/lua/agent/jobs.lua")
+	assert(reloaded.status(cwd, name).id == id)
+	assert(not job_status.execute({ id = name }, context).is_error)
+	local output = job_output.execute({ id = name }, context)
+	assert(not output.is_error and output.content:find("named-output", 1, true))
+	assert(not job_stop.execute({ id = name }, context).is_error)
+	local seen = {}
+	local ui = {
+		block = function(text) seen[#seen + 1] = text end,
+		muted = function(text) seen[#seen + 1] = text end,
+		error = function(text) error(text) end,
+	}
+	for _, command in ipairs({ "/jobs --all", "/job " .. name,
+		"/job-output " .. name .. " 5", "/job-wait " .. name .. " 10",
+		"/job-stop " .. name }) do
+		commands.dispatch(command, context, ui)
+	end
+	assert(table.concat(seen, "\n"):find(name, 1, true))
+	assert(not jobs.status(cwd, "wrong-phrase-1"), "must not resolve by suffix")
+	assert(job_status.execute({ id = "../pending-a-vibe-1" }, context).is_error)
+	assert(jobs.remove(cwd, name))
+	assert(not jobs.load(cwd, id) and #jobs.list(cwd) == 0)
+	local next_job = assert(jobs.start({ command = "sleep 30" }, context))
+	assert(next_job.id == "job_2" and next_job.name == "approved-ish-2")
+	local stopped = job_stop.execute({ id = next_job.name }, context)
+	assert(not stopped.is_error, stopped.content)
+	assert(jobs.load(cwd, next_job.id).status == "stopped")
+end)
+
 test("job_status reports running job", function()
 	local result = job_start.execute({
 		command = "sleep 30",

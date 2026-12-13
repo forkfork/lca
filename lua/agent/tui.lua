@@ -2739,8 +2739,14 @@ local function command_ui(app)
 	function facade.compaction(removed, tokens) state:notice("compacted " .. tostring(removed) .. " messages; ~" .. tostring(math.floor((tokens or 0) / 1000)) .. "k tokens remain") end
 	function facade.status(session) state:notice("model " .. tostring(session.model) .. " · " .. tostring(session:turn_count()) .. " turns · " .. tostring(session:token_status())) end
 	function facade.plan(plan) state.plan = plan; state:notice(tostring(#(plan or {})) .. " plan steps") end
-	function facade.jobs(list) state:notice(tostring(#(list or {})) .. " background jobs") end
-	function facade.job_detail(job) state:notice((job and job.id or "job") .. " · " .. tostring(job and job.status or "unknown")) end
+	function facade.jobs(list)
+		local labels = {}
+		for _, job in ipairs(list or {}) do
+			labels[#labels + 1] = (job.name or job.id) .. " · " .. tostring(job.status)
+		end
+		state:notice(#labels > 0 and table.concat(labels, "; ") or "0 background jobs")
+	end
+	function facade.job_detail(job) state:notice((job and (job.name or job.id) or "job") .. " · " .. tostring(job and job.status or "unknown")) end
 	function facade.job_output(id, output) state:notice(tostring(id) .. " · " .. compact_text(output, 150)) end
 	return facade
 end

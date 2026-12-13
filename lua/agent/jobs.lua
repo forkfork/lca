@@ -16,6 +16,19 @@ local SECONDS_PER_DAY = 86400
 local FAILED_VISIBLE_SECONDS = 60
 local FINISHED_VISIBLE_SECONDS = 300
 
+local EXCUSES = {
+	"pending-a-vibe", "approved-ish", "per-my-last-byte",
+	"committee-of-one", "blame-the-moon", "define-done",
+	"minor-complications", "for-reasons", "the-bits-moved",
+	"technically-progress", "hold-my-coffee", "seemed-easy",
+}
+
+-- Only generate at creation: persisted names survive vocabulary changes.
+local function job_name(id)
+	local sequence = assert(tonumber(id:match("^job_(%d+)$")))
+	return EXCUSES[(sequence - 1) % #EXCUSES + 1] .. "-" .. tostring(sequence)
+end
+
 local function now_iso()
 	return os.date("!%Y-%m-%dT%H:%M:%SZ")
 end
@@ -157,6 +170,7 @@ end
 local function summarize(job)
 	return {
 		id = job.id,
+		name = job.name,
 		command = job.command,
 		cwd = job.cwd,
 		store_cwd = job.store_cwd,
@@ -212,6 +226,14 @@ end
 
 local function resolve_job(cwd, id)
 	local index = load_index(cwd)
+	-- Resolve exact stored aliases, never infer a name from its numeric suffix.
+	for _, item in ipairs(index.jobs) do
+		if item.name == id and type(id) == "string" then
+			local store = item.store_cwd or item.cwd or cwd
+			local job = jobs.load(store, item.id)
+			if job and job.name == id then return job, store end
+		end
+	end
 	for _, item in ipairs(index.jobs) do
 		local store_cwd = item.store_cwd
 		if item.id == id and store_cwd and store_cwd ~= cwd then
@@ -342,6 +364,7 @@ function jobs.describe(job)
 		"status: " .. tostring(job.status),
 		"command: " .. compact_command(job.command, 160),
 	}
+	if job.name then table.insert(lines, 2, "name: " .. job.name) end
 	if job.exit_code ~= nil then lines[#lines + 1] = "exit_code: " .. tostring(job.exit_code) end
 	if job.signal then lines[#lines + 1] = "signal: " .. tostring(job.signal) end
 	if job.finished_at then lines[#lines + 1] = "finished_at: " .. tostring(job.finished_at) end
@@ -583,6 +606,7 @@ function jobs.start(args, context)
 	local stderr = dir .. "/stderr.log"
 	local job = {
 		id = id,
+		name = job_name(id),
 		command = args.command,
 		cwd = cwd,
 		store_cwd = store_cwd,
@@ -649,6 +673,7 @@ end
 function jobs.status(cwd, id)
 	local job, store = resolve_job(cwd, id)
 	if not job then return nil, "unknown job: " .. tostring(id) end
+	id = job.id
 	job.alive = job.status == "running" and jobs.group_alive(job)
 	if (job.status == "running" or job.status == "starting")
 		and job.supervisor_pid and not process_alive(job.supervisor_pid, job.supervisor_start_ticks, job.boot_id) then
@@ -799,6 +824,7 @@ function jobs.remove(cwd, id, opts)
 	opts = opts or {}
 	local job, resolved_cwd = resolve_job(cwd, id)
 	if not job then return nil, "unknown job: " .. tostring(id) end
+	id = job.id
 	job.alive = job.status == "running" and jobs.group_alive(job)
 	if (job.status == "starting" or job.status == "running") and not opts.force then
 		return nil, "job is running: " .. tostring(id)
@@ -988,6 +1014,7 @@ end
 function jobs.stop(cwd, id)
 	local job, resolved_cwd = resolve_job(cwd, id)
 	if not job then return nil, "unknown job: " .. tostring(id) end
+	id = job.id
 	local err, stopping
 	job, err = jobs.with_lock(resolved_cwd, function()
 		local current = jobs.load(resolved_cwd, id)

@@ -221,6 +221,7 @@ local function format_job(job)
 		"alive: " .. tostring(job.alive == true),
 		"started_at: " .. tostring(job.started_at or "-"),
 	}
+	if job.name then table.insert(lines, 2, "name: " .. job.name) end
 	if job.finished_at then lines[#lines + 1] = "finished_at: " .. tostring(job.finished_at) end
 	if job.exit_code ~= nil then lines[#lines + 1] = "exit_code: " .. fmt_num(job.exit_code) end
 	if job.timeout ~= nil then lines[#lines + 1] = "timeout: " .. fmt_num(job.timeout) .. "ms" end
@@ -243,7 +244,7 @@ end
 
 local function resolve_job_args(name, rest, session, numeric_remainder)
 	local first, remainder = rest:match("^(%S+)%s*(.*)$")
-	if first and first:match("^job_%d+$") then
+	if require("agent.tools.job_args").valid_id(first) then
 		return first, trim(remainder or "")
 	end
 	local id = single_job_id(session)
@@ -273,7 +274,7 @@ local function dispatch_job_command(name, rest, session, ui)
 			local lines = {}
 			for _, job in ipairs(list) do
 				lines[#lines + 1] = string.format("%s  %s  pid=%s  %s",
-					tostring(job.id),
+					tostring(job.name or job.id),
 					tostring(job.status),
 					fmt_num(job.pid),
 					compact_command(job.command))

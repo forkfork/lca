@@ -94,7 +94,7 @@ local native_tool_specs = {
 	run = { "Execute a bounded shell command and return combined stdout and stderr.", object_schema({
 		command = { type = "string" }, timeout = { type = "integer", minimum = 1, description = "Timeout in milliseconds; default 120000." },
 	}, { "command" }) },
-	job_start = { "Start a durable background command and return its job id. Stdout and stderr are captured automatically; monitor them with job_wait, or inspect tails/search with job_output. Avoid redirecting output to separate files unless the task requires those files, since redirected output is absent from job tails.", object_schema({
+	job_start = { "Start a durable background command and return its job id and persistent name. All job tools accept either in the id field. Stdout and stderr are captured automatically; monitor them with job_wait, or inspect tails/search with job_output. Avoid redirecting output to separate files unless the task requires those files, since redirected output is absent from job tails.", object_schema({
 		command = { type = "string" }, cwd = { type = "string" }, timeout = { type = "integer", minimum = 1 }, temporary = { type = "boolean" },
 	}, { "command" }) },
 	job_status = { "Inspect a durable background job.", object_schema({ id = { type = "string" }, cwd = { type = "string" } }, { "id" }) },

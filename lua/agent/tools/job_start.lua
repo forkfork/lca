@@ -16,14 +16,14 @@ function job_start.execute(args, context)
 		is_error = false,
 		job = job,
 		content = table.concat({
-			"started " .. job.id,
+			"started " .. job.id .. (job.name and (" (" .. job.name .. ")") or ""),
 			jobs.describe(job),
 			"cwd: " .. job.cwd,
 			"timeout: " .. (job.timeout and tonumber(job.timeout) and tonumber(job.timeout) > 0 and (tostring(math.floor(tonumber(job.timeout) / 1000)) .. "s") or "none"),
 			"stdout: " .. job.stdout,
 			"stderr: " .. job.stderr,
 		}, "\n"),
-		summary = "started " .. job.id,
+		summary = "started " .. (job.name or job.id),
 	}
 end
 
