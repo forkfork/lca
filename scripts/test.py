@@ -46,6 +46,8 @@ def main():
         if os.path.isfile('tests/test_lua_setup.py'):
             suites.append(('Python setup tests', [sys.executable, '-m', 'unittest',
                                                   'tests/test_lua_setup.py']))
+        suites.append(('Local install tests', [sys.executable, '-m', 'unittest', 'discover',
+                                               '-s', 'tests', '-p', 'test_local_install.py']))
         suites.append(('Python eval tests', [sys.executable, '-m', 'unittest', 'discover',
                                             '-s', 'evals/tests', '-p', 'test_*.py']))
     for name, command in suites:

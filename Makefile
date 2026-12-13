@@ -12,8 +12,7 @@ setup-check:
 	@python3 scripts/check-lua-setup.py --lua '$(LUA)' --luarocks '$(LUAROCKS)' --lua-version=$(LUA_VERSION) $(if $(LUA_INCDIR),--lua-incdir '$(LUA_INCDIR)',)
 
 local: setup-check
-	@lua_dir="$$(python3 scripts/check-lua-setup.py --lua '$(LUA)' --luarocks '$(LUAROCKS)' --lua-version=$(LUA_VERSION) $(if $(LUA_INCDIR),--lua-incdir '$(LUA_INCDIR)',) --print-lua-dir)"; \
-	python3 scripts/test.py $(if $(filter 1,$(VERBOSE)),--verbose,) --label 'local lca' --command $(LUAROCKS) --lua-version=$(LUA_VERSION) --lua-dir="$$lua_dir" --local make $(ROCKSPEC) $(if $(LUA_INCDIR),LUA_INCDIR=$(LUA_INCDIR),) $(if $(OPENSSL_DIR),OPENSSL_DIR=$(OPENSSL_DIR),)
+	@python3 scripts/test.py $(if $(filter 1,$(VERBOSE)),--verbose,) --label 'local lca' --command python3 scripts/local-install.py --luarocks "$(LUAROCKS)" --lua-version=$(LUA_VERSION) $(ROCKSPEC) $(if $(LUA_INCDIR),LUA_INCDIR=$(LUA_INCDIR),) $(if $(OPENSSL_DIR),OPENSSL_DIR=$(OPENSSL_DIR),)
 
 env:
 	@echo 'Run this in your shell before invoking checkout scripts directly:'

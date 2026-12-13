@@ -119,6 +119,12 @@ eval "$(luarocks --lua-version=5.5 --local path --bin)"
 `make local` first reports the selected Lua executable, version, header directory,
 and LuaRocks executable/version if the toolchain is incomplete. It then uses
 `luarocks` from your PATH; `make test` uses `lua5.5`.
+Lua-only edits reuse native modules when their cached sources, rockspec, build
+configuration, and binaries are unchanged. The first install rebuilds them;
+delete `.lca/native-build.json` to force a rebuild after system compiler/header
+updates. Rebuilds unlink checkout libraries first so a running LCA process keeps
+its old mappings rather than having loaded libraries overwritten in place.
+This protection applies to `make local`, not direct `luarocks make` invocations.
 Use LuaRocks 3.13 or newer for Lua 5.5: older versions can reject valid 5.5
 headers with "Lua header mismatches configured version". Pointing `LUA_INCDIR`
 at those same headers will not fix an outdated LuaRocks.

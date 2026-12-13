@@ -62,6 +62,8 @@ class DiscoveryTests(unittest.TestCase):
             (root / 'evals' / 'tests').mkdir(parents=True)
             (root / 'evals' / 'tests' / 'test_smoke.py').write_text(
                 "import unittest\nclass Smoke(unittest.TestCase):\n    def test_ok(self): self.assertTrue(True)\n")
+            (root / 'tests' / 'test_local_install.py').write_text(
+                "import unittest\nclass Smoke(unittest.TestCase):\n    def test_ok(self): self.assertTrue(True)\n")
             for relative in ('tests/test_top.lua', 'tests/ui/test_nested.lua'):
                 (root / relative).write_text("print('suite ran')\n")
             result = subprocess.run([sys.executable, str(RUNNER), '--lua', sys.executable],
@@ -70,7 +72,8 @@ class DiscoveryTests(unittest.TestCase):
             self.assertIn('PASS tests/test_top.lua', result.stdout)
             self.assertIn('PASS tests/ui/test_nested.lua', result.stdout)
             self.assertIn('PASS Python eval tests', result.stdout)
-            self.assertEqual(len(result.stdout.splitlines()), 3)
+            self.assertIn('PASS Local install tests', result.stdout)
+            self.assertEqual(len(result.stdout.splitlines()), 4)
 
 
 if __name__ == '__main__':

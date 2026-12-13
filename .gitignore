@@ -9,6 +9,8 @@ credentials.*.json
 .lca-sessions/
 .lca/jobs/
 .lca/replays/
+.lca/native-build.json
+.lca/native-build.lock
 lua/agent/.lca-history
 research/inbox/
 
