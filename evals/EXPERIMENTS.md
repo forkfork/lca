@@ -14,12 +14,51 @@ Read this document before designing or running any hypothesis experiment.
 - Report artifact correctness alongside tool calls, model calls, elapsed time, tokens, and estimated cost. Fewer calls are not an improvement when necessary work was skipped.
 - Record a drop, further-validation, or adoption decision and limitations in `research/decisions/`. Short pilots cannot establish long-task architectural claims. Remove rejected runtime code and flags; preserve frozen implementations and evidence outside active runtime paths.
 
+## Choose acceptance criteria before running
+
+Use the existing theory fields `hypothesis`, `falsified_if`, `deterministic_outcomes`,
+`efficiency_outcomes` and `decision_rule`. Choose one primary objective. A 10%
+improvement from an earlier experiment is not a project-wide requirement.
+
+| Objective | Evidence that earns fresh validation |
+| --- | --- |
+| Simplification | Demonstrate the specified complexity reduction with required behavior preserved and regressions inside registered limits. A performance tie can qualify. |
+| Efficiency | Clear the registered meaningful gain on the primary resource metric within the other limits. |
+| Reliability | Reduce the targeted failures on tasks that exercise them, while preserving unaffected behavior and staying within cost and latency limits. |
+
+Every objective requires independent correctness, actual activation, protocol
+validity and the requested verification. A missing measurement or inactive
+treatment cannot count as a tie. Keep failed attempts in the accounting.
+
+For simplification, record the before and after contract for the model, user
+and maintainer. Count concrete obligations, branches or states where useful.
+Describe new exceptions, shifted work, compatibility costs and lost diagnostics.
+Fewer prompt tokens alone do not show that the task became simpler. For example,
+accepting literal new-file contents removes one encoding rule for the model.
+It may add a parser branch or break older callers. Test literal leading spaces,
+plus signs, existing-file protection and unchanged update behavior.
+
+Register the largest tolerable losses in relevant units, the reason for each,
+how pairs are aggregated, and any per-task vetoes. Use baseline variability
+and user impact to choose limits. Report both absolute and relative changes.
+Do not require every secondary metric to improve. Identify conditions where
+the control provides no opportunity to show the claimed benefit.
+
+A screen can reject the implementation, show insufficient evidence, or justify
+fresh validation. A small observed difference cannot establish equivalence.
+For adoption, use fresh representative tasks and repeated matched runs, including
+long tasks for architectural changes. Predeclare how to assess uncertainty
+against the tolerable losses. If the evidence still permits a material regression,
+keep the default and record what would resolve the uncertainty. Preserve earlier
+decisions under their original rules. Register a new comparison to change goals.
+
 ## River → log → hypothesis → eval
 
 1. **Inspect a concrete turn.** Use `/river` to identify the calls behind a
-   failure, overlap, or repeat. Find the matching `/tmp/lca/logs/lca-*.log` and
-   inspect raw requests/results around those calls. Record the log path and call
-   references. A failed test may be useful; a reread after an edit may be needed.
+   failure, overlap, or repeat. Follow [the project trace instructions](../AGENTS.md)
+   to inspect the matching JSONL trace, or use a preserved eval transcript.
+   Inspect the relevant requests and results. Record the log path and call
+   references. A failed test may be useful. A reread after an edit may be needed.
 2. **Write the causal claim.** State the observed problem, why it happens, the
    smallest harness change that could fix it, and what result would falsify the
    explanation. External research is optional; local evidence can supply the idea.

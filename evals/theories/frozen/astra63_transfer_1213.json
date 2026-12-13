@@ -1,0 +1,40 @@
+{
+  "id": "astra63_transfer_1213",
+  "title": "Reuse visible source across Python libraries",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "reuse cell2/4-10 patched first. Replace mandatory inspection with permission to reuse sufficient visible source.",
+  "falsified_if": "Lost edits, weak response gain, or adverse uncertainty",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "verify",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "transfer_slug",
+    "transfer_inflection"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "six cumulative grades, post-edit check and semantic host change before turn four"
+  ],
+  "efficiency_outcomes": [
+    "primary coding responses",
+    "inspections time tools tokens and proxy"
+  ],
+  "decision_rule": "astra63-transfer-1213/study.py seed 6821 two concurrent repetitions reversed arms, adjacent pairs simple then two repos. $8 per worker between turns 1500s. Stop failed gate. All grades and protocol, more successful patch-first turns, fewer inspections, save >=4 pooled responses (one per conversation), no pair worse by >1 response. Require pooled proxy and elapsed <=110%, paired one-sided 90th percentile bootstrap (10000 whole conversation draws seed 6821) <=115% for both given small sample and latency noise. If all pass adopt exact prompt change for intact ordinary sessions."
+}

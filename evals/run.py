@@ -267,10 +267,17 @@ def transcript_metrics(path: Path) -> dict[str, int]:
     }
 
 
+def incomplete_checkpoint(record):
+    return (not isinstance(record, dict) or bool(record.get("usage_unavailable"))
+            or any(type(record.get(key)) is not int or record[key] < 0
+                   for key in ("prompt_tokens", "output_tokens")))
+
+
 def trajectory_metrics(path: Path, transcript: Path | None = None, model: str | None = None) -> dict[str, int | float | str]:
     trajectory = json.loads(path.read_text())
     # Lua encodes empty tables as objects, including failures before usage.
-    usage = (trajectory.get("usage") or []) + (trajectory.get("checkpoint_usage") or [])
+    checkpoints = trajectory.get("checkpoint_usage") or []
+    usage = (trajectory.get("usage") or []) + checkpoints
     hosted_search_ids = {
         str(activity.get("id") or activity.get("output_index"))
         for activity in trajectory.get("model_activities", [])
@@ -308,7 +315,9 @@ def trajectory_metrics(path: Path, transcript: Path | None = None, model: str | 
     ]
     metrics = {
         "tool_calls": int(trajectory.get("tool_calls", 0)),
-        "llm_calls": int(trajectory.get("llm_calls", 0)) + len(trajectory.get("checkpoint_usage", [])),
+        "llm_calls": int(trajectory.get("llm_calls", 0)) + len(checkpoints),
+        "checkpoint_calls": len(checkpoints),
+        "missing_checkpoint_usage": sum(incomplete_checkpoint(record) for record in checkpoints),
         "elapsed_ms": int(trajectory.get("elapsed_ms", 0)),
         "hosted_web_searches": len(hosted_search_ids),
         "prompt_tokens": sum(int(item.get("prompt_tokens", 0)) for item in usage if isinstance(item, dict)),
@@ -398,6 +407,10 @@ def trajectory_metrics(path: Path, transcript: Path | None = None, model: str | 
             + child_cached * delegate_prices["cached"]
             + child_output * delegate_prices["output"]
         ) / 1_000_000
+    if metrics["missing_checkpoint_usage"]:
+        # Keep known tokens, but do not price an unreported summary as free.
+        metrics.pop("estimated_input_cost_usd", None)
+        metrics.pop("estimated_api_cost_usd", None)
     if "estimated_api_cost_usd" in metrics:
         metrics["estimated_total_api_cost_usd"] = (
             metrics["estimated_api_cost_usd"] + metrics["estimated_delegate_cost_usd"]

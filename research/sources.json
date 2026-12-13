@@ -1,5 +1,5 @@
 {
-  "retrieved_at": "2026-08-22",
+  "retrieved_at": "2026-12-13",
   "sources": [
     {
       "id": "pi-source",
@@ -309,6 +309,192 @@
       "retrieved_at": "2026-09-03",
       "title": "HarnessEvolve: Learning from Reference Trajectories for Reliable Agent Self-Evolution",
       "url": "https://arxiv.org/abs/2609.00829"
+    },
+    {
+      "id": "hn-harness-cost",
+      "title": "Harness cost and completion discussion",
+      "role": "discovery",
+      "published_at": "2026-09-16",
+      "retrieved_at": "2026-12-13",
+      "url": "https://news.ycombinator.com/item?id=49733726"
+    },
+    {
+      "id": "pi-lint-feedback",
+      "title": "Small linting checks and real-time feedback",
+      "role": "discovery",
+      "published_at": null,
+      "retrieved_at": "2026-12-13",
+      "url": "https://www.reddit.com/r/PiCodingAgent/comments/1xzcflp/small_linting_checks_beat_one_big_linting_check/",
+      "observed_age": "8 hours at crawl 3 weeks before retrieval"
+    },
+    {
+      "id": "codex-completion-discussion",
+      "title": "Self-review hooks and task scope",
+      "role": "discovery",
+      "published_at": null,
+      "retrieved_at": "2026-12-13",
+      "url": "https://www.reddit.com/r/codex/comments/1ye2vtz/coding_agents_are_sandbagging_your_project_prove/",
+      "observed_age": "2 days at crawl 4 days before retrieval"
+    },
+    {
+      "id": "aider-auto-test",
+      "title": "Aider auto-lint and auto-test",
+      "role": "mechanism-check",
+      "published_at": "2026-05-22",
+      "retrieved_at": "2026-12-13",
+      "url": "https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/coders/base_coder.py#L1599-L1630",
+      "commit": "5dc9490bb35f9729ef2c95d00a19ccd30c26339c",
+      "date_basis": "pinned commit"
+    },
+    {
+      "id": "claude-hook-events",
+      "title": "Claude Code hook event changes",
+      "role": "mechanism-check",
+      "published_at": "2026-12-12",
+      "retrieved_at": "2026-12-13",
+      "url": "https://github.com/anthropics/claude-code/blob/9d2b90807dacc0062c58c8c88370d97e1bcf16c0/CHANGELOG.md",
+      "commit": "9d2b90807dacc0062c58c8c88370d97e1bcf16c0",
+      "date_basis": "pinned commit"
+    },
+    {
+      "id": "puq-tokens",
+      "title": "Where the Tokens Go",
+      "role": "baseline",
+      "published_at": "2026-12-07",
+      "retrieved_at": "2026-12-13",
+      "url": "https://arxiv.org/html/2612.11850v1"
+    },
+    {
+      "id": "pi-bash-result",
+      "title": "Pi bash result handling",
+      "role": "mechanism-check",
+      "published_at": "2026-12-13",
+      "retrieved_at": "2026-12-13",
+      "url": "https://github.com/earendil-works/pi/blob/fa1dfe54714cb1f59a5d53d2fc84cbf3d9735e00/packages/coding-agent/src/core/tools/bash.ts#L295",
+      "commit": "fa1dfe54714cb1f59a5d53d2fc84cbf3d9735e00",
+      "date_basis": "pinned commit"
+    },
+    {
+      "id": "codex-truncate-middle",
+      "title": "Codex UTF-8 truncation utilities",
+      "role": "mechanism-check",
+      "published_at": "2026-12-13",
+      "retrieved_at": "2026-12-13",
+      "url": "https://github.com/openai/codex/blob/e783d554bf5d22ceae0503ac223119072b65203e/codex-rs/utils/string/src/truncate.rs",
+      "commit": "e783d554bf5d22ceae0503ac223119072b65203e",
+      "date_basis": "pinned commit"
+    },
+    {
+      "id": "codex-37121",
+      "title": "Recovery after truncation and compaction",
+      "role": "mechanism-check",
+      "published_at": "2026-08-05",
+      "retrieved_at": "2026-12-13",
+      "url": "https://github.com/openai/codex/issues/37121"
+    },
+    {
+      "id": "codex-40897",
+      "title": "Nested execution truncation report",
+      "role": "mechanism-check",
+      "published_at": "2026-08-26",
+      "retrieved_at": "2026-12-13",
+      "url": "https://github.com/openai/codex/issues/40897"
+    },
+    {
+      "id": "verification-2610",
+      "title": "Rethinking Verification in Agent Harnesses",
+      "role": "baseline",
+      "published_at": "2026-10-25",
+      "retrieved_at": "2026-12-13",
+      "url": "https://arxiv.org/abs/2610.34577"
+    },
+    {
+      "id": "swe-review-submit",
+      "title": "SWE-agent review on submit",
+      "role": "mechanism-check",
+      "published_at": "2026-07-16",
+      "retrieved_at": "2026-12-13",
+      "url": "https://github.com/SWE-agent/SWE-agent/blob/3ea751c087f32b16e039a2233dd6eefecef325d5/tools/review_on_submit_m/README.md",
+      "commit": "3ea751c087f32b16e039a2233dd6eefecef325d5",
+      "date_basis": "pinned commit"
+    },
+    {
+      "id": "codex-review-thread",
+      "title": "Codex review thread",
+      "role": "mechanism-check",
+      "published_at": "2026-12-13",
+      "retrieved_at": "2026-12-13",
+      "url": "https://github.com/openai/codex/blob/e783d554bf5d22ceae0503ac223119072b65203e/codex-rs/core/src/session/review.rs",
+      "commit": "e783d554bf5d22ceae0503ac223119072b65203e",
+      "date_basis": "pinned commit"
+    },
+    {
+      "id": "openhands-review-scope",
+      "title": "OpenHands scoped review guide",
+      "role": "mechanism-check",
+      "published_at": "2026-12-12",
+      "retrieved_at": "2026-12-13",
+      "url": "https://github.com/OpenHands/OpenHands/blob/720355c9b4bab9f5b9ffad5f133d886819f193c8/.agents/skills/custom-codereview-guide.md",
+      "commit": "720355c9b4bab9f5b9ffad5f133d886819f193c8",
+      "date_basis": "pinned commit"
+    },
+    {
+      "id": "harnesstax-2612",
+      "title": "HarnessTax",
+      "role": "baseline",
+      "published_at": "2026-12-03",
+      "retrieved_at": "2026-12-13",
+      "url": "https://arxiv.org/abs/2612.05657"
+    },
+    {
+      "id": "codex-tool-search-spec",
+      "title": "Codex deferred tool discovery",
+      "role": "mechanism-check",
+      "published_at": "2026-12-13",
+      "retrieved_at": "2026-12-13",
+      "url": "https://github.com/openai/codex/blob/e783d554bf5d22ceae0503ac223119072b65203e/codex-rs/core/src/tools/handlers/tool_search_spec.rs",
+      "commit": "e783d554bf5d22ceae0503ac223119072b65203e",
+      "date_basis": "pinned commit"
+    },
+    {
+      "id": "component-ablation-2609",
+      "title": "An Empirical Study of Harness Design for Coding Agents",
+      "role": "baseline",
+      "published_at": "2026-09-17",
+      "retrieved_at": "2026-12-13",
+      "url": "https://arxiv.org/abs/2609.20804"
+    },
+    {
+      "id": "tomasullm",
+      "title": "TomasuLLM",
+      "role": "baseline",
+      "published_at": "2026-09-22",
+      "retrieved_at": "2026-12-13",
+      "url": "https://arxiv.org/abs/2609.38201"
+    },
+    {
+      "id": "swan-2612",
+      "title": "Speculate Wide, Answer Narrow",
+      "role": "baseline",
+      "published_at": "2026-12-01",
+      "retrieved_at": "2026-12-13",
+      "url": "https://arxiv.org/abs/2612.00940"
+    },
+    {
+      "id": "diagnosis-probes",
+      "title": "Can Coding Agents Verify Their Own Diagnoses?",
+      "role": "baseline",
+      "published_at": "2026-12-06",
+      "retrieved_at": "2026-12-13",
+      "url": "https://arxiv.org/abs/2612.09483"
+    },
+    {
+      "id": "harness-reruns",
+      "title": "What Does a Harness Buy? Tokens, Mostly",
+      "role": "baseline",
+      "published_at": "2026-10-03",
+      "retrieved_at": "2026-12-13",
+      "url": "https://arxiv.org/abs/2610.04433"
     }
   ]
 }

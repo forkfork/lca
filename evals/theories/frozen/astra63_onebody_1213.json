@@ -1,0 +1,42 @@
+{
+  "id": "astra63_onebody_1213",
+  "title": "Single bounded definition with cap fallback",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "locate vk5 response 1 included neighboring last(). Expanding at most the first short definition for <=8 hits with cap fallback should still save inspection rounds.",
+  "falsified_if": "Missing body, invalid protocol, failed grade, no round saved or excessive cost",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "verify",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "py_last",
+    "lua_bool"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "scope and public and hidden tests",
+    "both treatment bodies delivered and requested tests passed",
+    "offline C Lua Python focused and broad checks"
+  ],
+  "efficiency_outcomes": [
+    "primary pre-edit rounds",
+    "calls, reads, tokens, proxy and elapsed"
+  ],
+  "decision_rule": "External astra63-onebody-1213/study.py seed 6571 simple then randomized adjacent pairs six serial launches $5 between launches proxy 10/1/50 timeout 600s. Stop invalid protocol or grade. Advance only with all deterministic outcomes, >=1 pooled coding pre-edit round saved, neither task worse in model calls and pooled coding elapsed, proxy and gross input <=115% for short-task variation. Screen only."
+}

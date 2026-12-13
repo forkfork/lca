@@ -1,0 +1,42 @@
+{
+  "id": "astra63_hook_1213",
+  "title": "Remove a model round via hook",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "astra63-rounds-1213/queue2/transcript.log.jsonl 1:1 read, 1:2 patches, 1:3 verification in separate rounds. Run only the explicitly requested fixture verification after a successful patch batch without run and append the result. Require one automatic check after last mutation, visible on next request, no duplicate verification in both coding treatments.",
+  "falsified_if": "No model round saved, absent mechanism or failed artifacts.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "hook",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "make_tabs",
+    "literal_delta"
+  ],
+  "deterministic_outcomes": [
+    "single-call arithmetic",
+    "exact bytes and scope",
+    "successful verification after edits, no bypass",
+    "outgoing requests checked"
+  ],
+  "efficiency_outcomes": [
+    "primary pooled coding model responses",
+    "time, cost, tool operations, cache, output"
+  ],
+  "decision_rule": "External astra63-hook-1213/study.py hook, seed 6353. Six serial cells simple first then randomized pairs. 360s, $2 between calls at 10/1/50 proxy. Stop failed grade, protocol or activation. Advance only all correct and verified, mechanism observed both tasks, >=1 fewer response each coding task, pooled coding elapsed and cost <=110% each. Screen only."
+}

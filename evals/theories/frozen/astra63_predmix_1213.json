@@ -1,0 +1,44 @@
+{
+  "id": "astra63_predmix_1213",
+  "title": "Predictive context mixed repeated validation",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "predict vk3 and vk4 edited in response one. A single declared symbol can save model calls across mixed prompts while a conservative execution opt-out and ambiguity guard preserve normal behavior.",
+  "falsified_if": "Missing or wrong inspection, forbidden execution, artifact regression, no response saving or unacceptable uncertainty",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "verify",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "multi_units",
+    "named_field",
+    "plain_windows",
+    "duplicate_key",
+    "quiet_label"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic and exact nonactivation counts",
+    "independent public hidden scope grades",
+    "named and multi exact initial reads, ambiguous lookup only, no execution on quiet, requested tests elsewhere"
+  ],
+  "efficiency_outcomes": [
+    "primary pooled coding responses",
+    "operations including prediction, elapsed including setup, input cache output proxy"
+  ],
+  "decision_rule": "External astra63-predmix-1213/study.py seed 6681 two randomized adjacent-pair blocks, simple first, 24 serial launches $6 between launches proxy 10/1/50 timeout 900s. Stop invalid protocol or grade. Require all deterministic gates, >=2 pooled coding responses saved for added complexity, no task worse by >1 response across repeats, operations <=110%, pooled time and proxy <=110% and one-sided paired bootstrap 90th percentile <=120% each (10000 draws seed 6681 over 10 pairs) for short-run noise. Qualifies for integration testing only, no default change without executor and safety validation."
+}

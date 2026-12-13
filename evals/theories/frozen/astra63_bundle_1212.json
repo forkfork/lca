@@ -1,0 +1,42 @@
+{
+  "id": "astra63_bundle_1212",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "title": "Astra 6.3 bundle comparison",
+  "hypothesis": "Allow multiple existing-file updates in one Codex-style text patch carried by an ordinary function. The Lua hunk parser remains unchanged. Measure whether fewer file-level calls save model responses.",
+  "falsified_if": "Required behavior does not activate or no improvement in total coding model responses",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "context_mode": "normal",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high"
+    },
+    {
+      "id": "bundle",
+      "engine": "lca",
+      "context_mode": "normal",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "existing_codebase_edit",
+    "multifile_order_cancellation_fixed_tests"
+  ],
+  "deterministic_outcomes": [
+    "artifact and verification after final edit",
+    "model, high effort, priority, tool and prompt audit",
+    "successful edit replay against fixtures"
+  ],
+  "efficiency_outcomes": [
+    "primary total coding model responses",
+    "tool and model calls",
+    "input and output tokens, caching, elapsed seconds and legacy cost proxy"
+  ],
+  "decision_rule": "Original Codex CLI cells 3 and 5 grouped 13 files in five patch calls. LCA numbers2 and numbers4 each used one call per file. All 13 CLI files replayed identically offline. Fresh isolated engine copies by arm ID, seed 6326. Shuffle coding tasks and each adjacent pair. Six serial launches, control first, 720 seconds and $4 between cells at legacy 10/1/50 rates. Stop on grade or protocol failure or missing usage. Advance to fresh validation only with all passes, fewer coding rounds and at least one successful multi-file call, no extra failed edits and exact replay, no more than 15% pooled time or proxy regression. No promotion."
+}

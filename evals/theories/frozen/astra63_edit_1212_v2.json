@@ -1,0 +1,42 @@
+{
+  "id": "astra63_edit_1212_v2",
+  "title": "Revisit tagged edits on Astra 6.3",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "With identical tagged inspection, replacing the current per-file contextual patch with the pre-59ae02a edit function, tagged guidance and bottom-up grouping may reduce output on distant replacements and multi-file changes by avoiding diff context.",
+  "falsified_if": "Failed protocol, verification or grade, no output savings, or extra model rounds to refresh tags.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "tagged",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "multi_location_edit",
+    "multifile_order_cancellation_fixed_tests"
+  ],
+  "deterministic_outcomes": [
+    "external artifact and verification checks",
+    "observed current patch or archived edit schema, invocation and replay",
+    "identical inspected line representation"
+  ],
+  "efficiency_outcomes": [
+    "primary pooled coding output tokens",
+    "edit argument bytes, failed edits, tool and model calls",
+    "time, input, cache and proxy"
+  ],
+  "decision_rule": "Signal from astra63-prefix-labels-1212 numbers2 calls 3\u20136 and original Codex cell 3 multi-file patches. edit_v2.py selects frozen trees by ID, with matching tags and no multi_edit. Seed 6324, simple first then shuffled coding tasks and randomized adjacent pairs. Six serial runs, 720s and $4 between cells at legacy 10/1/50 per million. Stop on any failed grade or protocol including missing usage, wrong tool, bypass or missing verification. Advance only to fresh validation with all passes, >=10% pooled coding output saved, no additional pooled model rounds or failed edits, and <=15% time and cost regression. Never adopt from this screen. Fresh comparison after the first setup rejected the archived read description on the simple control. Check the precise archived stale-edit tags description, preserve identical tagged line output, and require byte-identical tool replay. Only the cancellation fixture restricts shell to the test command."
+}

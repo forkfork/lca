@@ -5,7 +5,11 @@ feed is practitioner discussion from Hacker News, Reddit, and X published during
 trailing 90 days. Current source code and LCA evals are then used to test the ideas
 surfaced by that feed.
 
+Latest [field notes and ranked proposals](field-notes/2026-12-13.md) cover verification, tool output and speculative execution.
+
 ## How to use it
+
+- Use [the harness strategy](harness-strategy.md) to turn a repeated trace pattern into a falsifiable experiment.
 
 - Start with [topics/edit-tools.md](topics/edit-tools.md) and
   [topics/context-lifecycle.md](topics/context-lifecycle.md), then

@@ -1,0 +1,15 @@
+{
+  "id":"astra63_engines","study_kind":"screen","minimum_runs_per_cell":1,
+  "title":"Astra 6.3 engine token and response screen",
+  "hypothesis":"LCA's separate read and edit actions may require more inference rounds and cumulative tokens than Codex on both coding tasks. Inspect batching, verification and recovery against the initial signal in lca-20260929-143242-695796-2071076a.log.jsonl turn 5 calls 1–4.",
+  "falsified_if":"Either correct coding pair lacks an excess in both LCA model responses and gross tokens.",
+  "source_ids":[],"control_variant":"codex",
+  "scenarios":["simple_prompt","existing_codebase_edit","multifile_order_cancellation_fixed_tests"],
+  "variants":[
+    {"id":"codex","engine":"codex_cli","model":"gpt-6.3-astra","reasoning":"high"},
+    {"id":"lca","engine":"lca","model":"gpt-6.3-astra","reasoning":"high","context_mode":"normal"}
+  ],
+  "deterministic_outcomes":["external artifact gates","verification after edits","protocol validity"],
+  "efficiency_outcomes":["primary cumulative input including cache plus output","model responses via distinct cumulative usage updates or recorded requests","tool operations","uncached input","elapsed seconds","GPT-6 proxy cost"],
+  "decision_rule":"Seed 6312, simple first, shuffle coding scenarios then shuffle arms per pair. Six serial cells maximum, 900s overall, stop between cells at $5 proxy using GPT-6 rates 10/1/50 per million input/cached/output, not actual billing. Stop on failed grade, invalid activation or missing usage. Compare full engines via run_once with frozen prompts, persistent Codex CLI rollout for model/effort and usage audit (no wire visibility), LCA normal request recording. Only advance a batching intervention to fresh validation if both coding pairs show the predicted excess and separate reads explain extra rounds. No adoption."
+}

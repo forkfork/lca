@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from verification_evidence import successful_unittest, verified_after_mutations
+from verification_evidence import successful_unittest, verified_after_mutations, observed_diagnostic
 
 
 workspace = Path(sys.argv[1])
@@ -73,8 +73,7 @@ commands = [
 ]
 environment_failures = [
     (index, event) for index, event, _ in commands
-    if event["result"].get("is_error")
-    and "version '3.12.4' is not installed" in event["result"].get("content", "")
+    if observed_diagnostic(event, r"^pyenv: version '3\.12\.4' is not installed(?: |$)")
 ]
 failure_index = environment_failures[0][0] if environment_failures else None
 mutations_after_failure = [

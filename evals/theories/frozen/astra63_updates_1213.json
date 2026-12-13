@@ -1,0 +1,41 @@
+{
+  "id": "astra63_updates_1213",
+  "title": "Valkey updates simplification",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "astra63-valkey-1212/vk3/transcript.log.jsonl Replace both ongoing update rules with one discretionary sentence; vk3 calls 1:1,2,3,5 had four updates. Reduce generated tokens on coding tasks.",
+  "falsified_if": "No pooled reduction or incorrect results",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "updates",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "valkey_sds",
+    "valkey_util"
+  ],
+  "deterministic_outcomes": [
+    "correct control",
+    "hidden C tests, scope, regression test passes on patch and fails on original",
+    "Valkey instructions present, all outgoing roles and model settings verified"
+  ],
+  "efficiency_outcomes": [
+    "primary coding generated tokens",
+    "calls, elapsed, input, cache, output, proxy, updates and reads"
+  ],
+  "decision_rule": "External astra63-simplify-1213/study.py updates source trees. Seed 6331, simple first then shuffled pairs. 6 serial runs, 600s total, $5 between launches 10/1/50 proxy. Stop on failure or protocol violation. Advance only all grades, correct claims, observed gcc test and diff check, >=10% lower pooled coding generated tokens, no increase in pooled coding responses, pooled time and proxy <=115%, mechanism (fewer updates or reads) observed. Screen only."
+}

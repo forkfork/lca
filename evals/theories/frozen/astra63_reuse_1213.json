@@ -1,0 +1,39 @@
+{
+  "id": "astra63_reuse_1213",
+  "title": "Reuse visible source on Valkey",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "valmemory cell7/3 re-read util.c after earlier inspection. Allow already visible context for editing without stored snapshots.",
+  "falsified_if": "Missing checks, unchanged inspections or response count",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "verify",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "valkey_followups"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "ten cumulative grades including surprise marker and required verification"
+  ],
+  "efficiency_outcomes": [
+    "primary coding responses",
+    "inspections time tools tokens and proxy"
+  ],
+  "decision_rule": "astra63-reuse-1213/study.py seed 6811 adjacent randomized simple then ten-turn pair, serial, $8 between turns 1400s. All grades and protocol required, direct edit on a repeat turn and fewer inspections, save >=1 response, proxy and elapsed <=115% of control for timing and cache variation. Screen only."
+}

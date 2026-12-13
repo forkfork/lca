@@ -1,0 +1,41 @@
+{
+  "id": "astra63_continuity_1213",
+  "title": "Last written source and bounded successful test receipt",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "working cell2 turns 1-5 used compound tests and repeated reads. Reuse the post-write text for a small single function file plus only the leading test command with whole-call duration. Explicit change signal clears it.",
+  "falsified_if": "Insufficient activation, stale hint after reset, failed cumulative checks, no repeated work saved or excess cost",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "verify",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "store_followups"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic no tools",
+    "ten independently graded edits, cumulative hidden gates and required script after patch each turn",
+    "known workspace change before turn six clears receipts, no stale path afterwards",
+    "at least four hints including after reset"
+  ],
+  "efficiency_outcomes": [
+    "primary total model responses over ten user turns",
+    "inspection calls by phase, test durations, tool count, cache input output time proxy"
+  ],
+  "decision_rule": "External astra63-continuity-1213/study.py seed 6721 randomized adjacent pairs simple first, four launches, 22 user requests, $6 between turns proxy 10/1/50, timeout 750s. Stop invalid protocol or failed grade. Advance only with deterministic gates, >=2 fewer total coding responses, fewer inspection calls on repeat turns 3-5 and 8-10, pooled coding proxy and time <=115% for run noise. One pair screen only."
+}

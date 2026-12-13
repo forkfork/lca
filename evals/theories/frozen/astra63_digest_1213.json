@@ -1,0 +1,40 @@
+{
+  "id": "astra63_digest_1213",
+  "title": "Guard visible source reuse with a digest",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "valmemory complete3/6 used a dedicated read on rejection. Keep only a hash and path for named C functions and return current source in the tool error when stale. Both arms use the reuse prompt.",
+  "falsified_if": "No stale detection, lost changes, separate inspection on rejection or excessive overhead",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "verify",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "valkey_followups"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "ten cumulative grades and verification",
+    "external change rejected with exact current function in tool result and direct retry"
+  ],
+  "efficiency_outcomes": [
+    "primary stale recovery",
+    "calls tools time tokens proxy"
+  ],
+  "decision_rule": "astra63-digest-1213/study.py seed 6812 adjacent randomized simple then ten-turn pair, serial, $8 between turns 1400s. Require every grade and protocol, stale refresh turn 6 with immediate patch retry, no extra stale reads after rejection, <=2 additional total responses for added guard, proxy and elapsed <=115% for timing and cache noise. Screen only."
+}

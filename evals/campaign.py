@@ -204,6 +204,8 @@ def inspect_result(directory, cell):
             raise ValueError("lesson-policy injection mismatch")
     if not pilot.get("responses") or len(trajectory.get("usage", [])) != pilot["responses"]:
         raise ValueError("incomplete per-response usage")
+    if any(run.incomplete_checkpoint(item) for item in trajectory.get("checkpoint_usage") or []):
+        raise ValueError("incomplete checkpoint usage")
     if mode == "state_only":
         if not list(directory.glob("request-*.json")):
             raise ValueError("missing request evidence")
@@ -289,9 +291,10 @@ def execute(directory, credentials):
                 if cell["stage"] in {"smoke", "screen"} and not result.get("passed"):
                     state["halted"] = cell["stage"] + " task failed; review before funding further runs"
                 state["completed"][cell["id"]] = {"passed": bool(result.get("passed")), "stage": cell["stage"]}
-            except (OSError, ValueError, KeyError, TypeError) as exc:
-                state["halted"] = state.get("halted") or str(exc)
-                state["completed"][cell["id"]] = {"passed": False, "stage": cell["stage"], "error": str(exc)}
+            except (OSError, ValueError, KeyError, TypeError, AssertionError) as exc:
+                error = str(exc) or type(exc).__name__
+                state["halted"] = state.get("halted") or error
+                state["completed"][cell["id"]] = {"passed": False, "stage": cell["stage"], "error": error}
             state.pop("running", None)
             save(state_path, state)
             if state.get("halted"):

@@ -1,0 +1,41 @@
+{
+  "id": "astra63_vkchoice_1213",
+  "title": "Valkey conversational patch verification",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "Choice verify3 trajectory calls 2 and 4 returned checks inline. Model-selected apply_patch.check should also save responses on Valkey without user commands.",
+  "falsified_if": "Missing activation or grades, no pooled response saving or guardrail breach",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "verify",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "valkey_sds",
+    "valkey_util"
+  ],
+  "deterministic_outcomes": [
+    "correct control",
+    "hidden C tests, scope, regression test passes on patch and fails on original",
+    "Valkey instructions present, all outgoing roles and model settings verified"
+  ],
+  "efficiency_outcomes": [
+    "primary coding model calls",
+    "tools, input, cache, output, time and proxy"
+  ],
+  "decision_rule": "External astra63-vkchoice-1213/study.py Valkey 8522802fe32a9b92231c3a1dbf1592aa5722c753. Seed 6497, simple first and shuffled adjacent pairs, six serial launches, $5 between launches at 10/1/50 proxy, timeout 600s. Stop invalid protocol or failed grade. Advance to broader validation only if inline checks on both coding treatments, all grades and requested verification, >=1 pooled coding response saved, neither task worse by more than one response, pooled time and cost <=115% each allowing short-run variance. Screen only."
+}

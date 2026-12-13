@@ -298,6 +298,33 @@ end
 
 core.set_transcript(options.transcript)
 local started = uv.hrtime()
+-- Intra-turn summaries call complete_logged directly, outside the normal
+-- on_request/on_response hooks. Keep their accounting separate so a summary
+-- cannot count as a task response or an experimental state update.
+local checkpoints = {}
+if obligation_screen and type(obligation_screen.checkpoint_usage) == "table" then
+	for _, usage in ipairs(obligation_screen.checkpoint_usage) do
+		checkpoints[#checkpoints + 1] = usage
+	end
+end
+local complete_logged = core.complete_logged
+core.complete_logged = function(provider, request, on_token, model_call_id)
+	if model_call_id then return complete_logged(provider, request, on_token, model_call_id) end
+	local index = #checkpoints + 1
+	local prefix = (options.output:match("^(.*)/[^/]+$") or ".") .. string.format("/checkpoint-%04d-", index)
+	-- The core may recover from a failed compaction. Preserve the attempted
+	-- call and mark missing usage so the campaign cannot silently accept it.
+	checkpoints[index] = { usage_unavailable = true }
+	local previous = request.on_request_body
+	request.on_request_body = function(body)
+		write_exact(prefix .. "provider-request.json", body)
+		if previous then previous(body) end
+	end
+	local response = complete_logged(provider, request, on_token, model_call_id)
+	if response._usage then checkpoints[index] = response._usage end
+	write_file(prefix .. "response.json", json.encode(response))
+	return response
+end
 local model_activities = {}
 local ok, result = pcall(core.run_session, session, nil, eval_on_tool, nil, nil, {
 	before_step = context_pilot and context_pilot.before_step,
@@ -307,6 +334,7 @@ local ok, result = pcall(core.run_session, session, nil, eval_on_tool, nil, nil,
 		model_activities[#model_activities + 1] = safe_value(activity)
 	end,
 })
+core.complete_logged = complete_logged
 local elapsed_ms = math.floor((uv.hrtime() - started) / 1000000)
 core.set_transcript(nil)
 
@@ -331,7 +359,7 @@ write_file(options.output, json.encode({
 	operational_screen = operational_screen,
 	job_results = job_results,
 	obligation_screen = obligation_screen,
-	checkpoint_usage = obligation_screen and obligation_screen.checkpoint_usage,
+	checkpoint_usage = #checkpoints > 0 and checkpoints or nil,
 	model = session.model,
 	reasoning_effort = session.reasoning_effort,
 	tool_scope = session.tool_scope,

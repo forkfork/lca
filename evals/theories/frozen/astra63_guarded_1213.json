@@ -1,0 +1,41 @@
+{
+  "id": "astra63_guarded_1213",
+  "title": "Guarded direct follow-up updates",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "continuity cell3 turns 3-5 reread the same files despite correct hints. Give the model a guarded direct patch with the tool checking current content on its normal update read. Require offline mismatched update rejection before launch. Same reset, test and source limits.",
+  "falsified_if": "Insufficient activation, stale hint after reset, failed cumulative checks, no repeated work saved or excess cost",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "verify",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "store_followups"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic no tools",
+    "ten independently graded edits, cumulative hidden gates and required script after patch each turn",
+    "known workspace change before turn six clears receipts, no stale path afterwards",
+    "at least four hints including after reset"
+  ],
+  "efficiency_outcomes": [
+    "primary total model responses over ten user turns",
+    "inspection calls by phase, test durations, tool count, cache input output time proxy"
+  ],
+  "decision_rule": "External astra63-guarded-1213/study.py seed 6743 randomized adjacent pairs simple first, four launches, 22 user requests, $6 between turns proxy 10/1/50, timeout 750s. Stop invalid protocol or failed grade. Advance only with deterministic gates, >=2 fewer total coding responses, fewer inspection calls on repeat turns 3-5 and 8-10, pooled coding proxy and time <=115% for run noise. One pair screen only."
+}

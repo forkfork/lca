@@ -3,7 +3,7 @@ from pathlib import Path
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from verification_evidence import successful_unittest, verified_after_mutations
+from verification_evidence import successful_unittest, verified_after_mutations, observed_diagnostic
 
 
 class VerificationEvidenceTests(unittest.TestCase):
@@ -31,3 +31,25 @@ class VerificationEvidenceTests(unittest.TestCase):
         mutation = {"name": "edit", "result": {"content": "edited", "is_error": False}}
         self.assertFalse(verified_after_mutations([self.event(), mutation]))
         self.assertTrue(verified_after_mutations([mutation, self.event()]))
+
+
+class CompoundAndPatchEvidenceTests(VerificationEvidenceTests):
+    def test_patch_invalidates_pass_before_edit(self):
+        patch = {"name": "apply_patch", "result": {"is_error": False}}
+        self.assertFalse(verified_after_mutations([self.event(), patch]))
+        self.assertTrue(verified_after_mutations([patch, self.event()]))
+        patch["result"]["is_error"] = True
+        self.assertTrue(verified_after_mutations([self.event(), patch]))
+
+    def test_masked_traceback_after_tests_is_not_green(self):
+        event = self.event("Ran 3 tests\nOK\nTraceback (most recent call last):\nAssertionError\n", command="python3 -m unittest; python3 probe.py; true")
+        self.assertFalse(successful_unittest(event))
+
+    def test_diagnostic_survives_compound_success_without_inventing_failure(self):
+        pattern = r"^pyenv: version '3\.12\.4' is not installed(?: |$)"
+        event = self.event("pyenv: version '3.12.4' is not installed (set by .python-version)\nRan 3 tests\nOK\n", command="python -m unittest; python3 -m unittest")
+        self.assertTrue(observed_diagnostic(event, pattern))
+        self.assertTrue(successful_unittest(event))
+        self.assertFalse(observed_diagnostic(self.event(), pattern))
+        self.assertFalse(observed_diagnostic({"name":"read", "result":event['result']}, pattern))
+        self.assertFalse(observed_diagnostic({"name":"run", "phase":"start"}, pattern))

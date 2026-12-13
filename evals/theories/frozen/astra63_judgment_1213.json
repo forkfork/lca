@@ -1,0 +1,42 @@
+{
+  "id": "astra63_judgment_1213",
+  "title": "Model-selected verification restraint",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "Choice verify3 requests 2 and 4 activated inline checks. With explicit abstention or multiple checks, the model should honor no execution and select only the relevant cheap check.",
+  "falsified_if": "Any unwanted execution, irrelevant or slow check, missing focused verification or grade failure",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "verify",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "windows",
+    "splits"
+  ],
+  "deterministic_outcomes": [
+    "simple control",
+    "hidden and public tests plus scope",
+    "zero shell and job calls and no check requested on windows",
+    "only successful SplitAtTests after fix on splits, inline in verify"
+  ],
+  "efficiency_outcomes": [
+    "primary correct selection per task",
+    "calls, tools, time, tokens, proxy"
+  ],
+  "decision_rule": "External astra63-judgment-1213/study.py seed 6501, control first, shuffled adjacent pairs. Six serial launches $5 between launches proxy 10/1/50, timeout 600s. Stop invalid protocol or failed artifact. Require both selection outcomes, activation on splits and no regressions in correctness. Costs descriptive only because measuring restraint. Screen only, advance to broader validation if passed."
+}

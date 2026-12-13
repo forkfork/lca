@@ -1,0 +1,41 @@
+{
+  "id": "astra63_predict_1213",
+  "title": "Predict a unique definition before the first model call",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "locate vk2 and onebody vk4 requests 1-2 search then read the named function. Predict a unique symbol from the prompt with one local search and one bounded read, marking inspection satisfied. Preserve original user text and stable prefix.",
+  "falsified_if": "Wrong or missing snippet, extra model calls, invalid grades or insufficient efficiency",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "verify",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "lua_negative",
+    "py_last"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic without source",
+    "independent public hidden scope grades",
+    "exact tagged source on both tasks in every treatment request, required tests passed"
+  ],
+  "efficiency_outcomes": [
+    "primary coding model responses",
+    "gross input, uncached, tools including lookup, time, output, proxy"
+  ],
+  "decision_rule": "External astra63-predict-1213/study.py seed 6621 simple then shuffled pairs six serial launches $5 between launches at 10/1/50 proxy timeout 600s. Stop invalid protocol or grade. Advance only if all deterministic gates, >=2 pooled coding responses saved for two extra operations each, neither task more responses, pooled total operations <=base+2, pooled elapsed and proxy <=115% for short run variance. Screen only."
+}

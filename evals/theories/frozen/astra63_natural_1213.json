@@ -1,0 +1,42 @@
+{
+  "id": "astra63_natural_1213",
+  "title": "Model-directed verification through existing tools",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "astra63-itertools-1213/verify3 transcript 1:2 and 1:3 separate edit and test. Unlike queue2 in astra63-rounds-1213, attach a direct scheduling rule to the tool and a concrete sequence to the prompt. Users supply no command. Model should select the documented local check in the patch response.",
+  "falsified_if": "Absent scheduling, duplicate work or missed checks",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "smart",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "windows",
+    "combined"
+  ],
+  "deterministic_outcomes": [
+    "single-response arithmetic",
+    "unchanged scope, 36 upstream and hidden cases",
+    "actual successful post-edit verification with intervening failure on combined",
+    "production control vs guidance in serialized requests"
+  ],
+  "efficiency_outcomes": [
+    "primary pooled coding model responses",
+    "tools checks cache output cost latency"
+  ],
+  "decision_rule": "External astra63-natural-1213/study.py seed 6378, simple first then shuffled pairs. Six serial launches, 400s, $3 between launches 10/1/50 proxy. Require valid prompts, independent grades and checks. Stop on invalid protocol or failed grade. Advance only if same-response run after final edit on both coding tasks, no duplicate checks, at least one pooled response saved, time and cost <=115% each. Screen only."
+}

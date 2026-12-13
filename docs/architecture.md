@@ -211,7 +211,7 @@ The Codex provider exposes `complete(request, on_token)` to the core loop.
 
 `providers/init.lua` reads only the Codex entry from the credentials file,
 regardless of any obsolete provider selector left by an older install. The default
-model is GPT-6 Astra. Tool calling is always native; the provider explicitly
+model is GPT-6.3 Astra. Tool calling is always native; the provider explicitly
 rejects requests to disable it rather than falling back to XML.
 
 ### Provider Transport

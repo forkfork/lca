@@ -1,0 +1,41 @@
+{
+  "id": "astra63_raw_1213",
+  "title": "Valkey raw creation via apply_patch",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "astra63-simplify-1213/updates2/transcript.log.jsonl 1:3 and 1:5 created then repaired a leading space. Supplying raw create_file text in diff instead of + lines may reduce regression.c follow-up patches.",
+  "falsified_if": "Additional follow-up patches, quality or resource regression beyond guardrails.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "raw",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "valkey_sds",
+    "valkey_util"
+  ],
+  "deterministic_outcomes": [
+    "correct control",
+    "hidden C tests, scope, regression test passes on patch and fails on original",
+    "Valkey instructions present, all outgoing roles and model settings verified"
+  ],
+  "efficiency_outcomes": [
+    "primary removal of per-line encoding for create_file with no extra regression.c update_file calls",
+    "first line whitespace, tools, model calls, time, input, cache, output, cost"
+  ],
+  "decision_rule": "External astra63-raw-1213/study.py raw source trees. Seed 6341, simple first then shuffled pairs. Six serial launches, 600s total, $5 between launches 10/1/50 proxy. Stop on failed grade, missing usage, bypass or invalid activation. Require all grades, correct claims, gcc and diff checks, successful create_file in arm format. Advance to fresh validation only if no task adds follow-up patches, no additional leading-space cases, pooled coding proxy and elapsed <=115% each and <=1 extra model round pooled. These are screening tolerances for timing/cache noise and round granularity, not equivalence claims. Ties qualify because literal text removes the per-line marker convention. Zero baseline repairs cannot establish fewer retries. Document added adapter complexity. Otherwise drop. Screen only."
+}

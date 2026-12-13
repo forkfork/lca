@@ -1,0 +1,42 @@
+{
+  "id": "astra63_feedback_auto_1213",
+  "title": "Verification feedback auto",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "astra63-hook-1213/hook3/transcript.log.jsonl 1:2 ran the authorized check with edits. Repeat on new repairs including forced failure and revision, requiring exactly one harness verification per changed batch and no model duplicate.",
+  "falsified_if": "No gain, lost failure, repeated check or incorrect artifact.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "auto",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "threshold",
+    "migration"
+  ],
+  "deterministic_outcomes": [
+    "single-call arithmetic",
+    "public and hidden tests and scope",
+    "failed migration before repair and successful check after final patch",
+    "request audits and no duplicate checks"
+  ],
+  "efficiency_outcomes": [
+    "primary pooled coding model responses",
+    "elapsed, cost, tools, input, cache, output"
+  ],
+  "decision_rule": "External astra63-feedback-1213/study.py auto, seed 6361. Six serial cells, simple first then shuffled pairs. 420s and $3 between launches 10/1/50 proxy. Halt on failed grade, absent activation or invalid protocol. Advance to fresh validation only with all correct, no duplicate checks, mechanism on both tasks, >=10% lower pooled coding model responses, no task worse on primary, pooled elapsed and proxy <=115% each. Screen only."
+}

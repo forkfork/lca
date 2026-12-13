@@ -1,0 +1,41 @@
+{
+  "id": "astra63_valmemory_1213",
+  "title": "Valkey function memory and update mismatch detection",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "sourceonly cell3 turns 3-5 and 8-10 skipped reads. A bounded last-written C function and full-file digest checked at update can save repeat inspections even with external change recovery.",
+  "falsified_if": "Failed grade, lost edit, stale rejection missing, insufficient activation, response savings or cost/time uncertainty",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "verify",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "valkey_followups"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic no tools",
+    "ten cumulative Valkey C grades with test edits and check.py after each patch",
+    "turn six external change retained with stale rejection and recovery",
+    "at least five hints per treatment"
+  ],
+  "efficiency_outcomes": [
+    "primary coding responses",
+    "inspections, tool counts, tokens cache output proxy and elapsed"
+  ],
+  "decision_rule": "External astra63-valmemory-1213/study.py Valkey 8522802fe32a9b92231c3a1dbf1592aa5722c753. Seed 6761, two matched ten-turn coding pairs, arithmetic before each, two concurrent workers with order reversed across repeats. Eight launches, 44 user turns, proxy 10/1/50 max $8 per worker between turns and 1400s timeout. Stop failed grade or protocol. Require all gates and successful post-edit verification, >=3 fewer pooled coding responses with no conversation worse, fewer repeat inspections, pooled elapsed and proxy <=110% and each conversation <=115% for short-run variance. Assess one-sided 90th percentile paired ratio bootstrap sampling whole conversations 10000 times seed 6761, upper <=115% for cost and elapsed. Only eligible for rollout if representative scope, stale recovery and implementation parity established."
+}

@@ -1,0 +1,42 @@
+{
+  "id": "astra63_feedback_digest_1213",
+  "title": "Verification feedback digest",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "lca-20261213-144232-2215414-7a1fcdcb.log.jsonl 4:5 and 5:4 included test chatter. Remove verbose unittest passes at message creation, retaining original tool evidence. Require compact marker and exact failure in next request.",
+  "falsified_if": "No gain, lost failure, repeated check or incorrect artifact.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "digest",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "threshold",
+    "migration"
+  ],
+  "deterministic_outcomes": [
+    "single-call arithmetic",
+    "public and hidden tests and scope",
+    "failed migration before repair and successful check after final patch",
+    "request audits and no duplicate checks"
+  ],
+  "efficiency_outcomes": [
+    "primary pooled coding uncached input",
+    "elapsed, cost, tools, input, cache, output"
+  ],
+  "decision_rule": "External astra63-feedback-1213/study.py digest, seed 6362. Six serial cells, simple first then shuffled pairs. 420s and $3 between launches 10/1/50 proxy. Halt on failed grade, absent activation or invalid protocol. Advance to fresh validation only with all correct, no duplicate checks, mechanism on both tasks, >=10% lower pooled coding uncached input, no task worse on primary, pooled elapsed and proxy <=115% each. Screen only."
+}

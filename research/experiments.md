@@ -664,6 +664,34 @@ only 0.8% and increased latency 23.2%. Neither reduced the median six Sol calls,
 one median tool. The attractive one-run Terra pilot did not replicate. See
 `decisions/2026-09-03-compact-bug-evidence-reducer.md`.
 
+## E35: Checks on the edit path
+
+Status: [positive screen](decisions/2026-12-13-astra63-feedback.md), then [adopted for explicit one-shot verification](decisions/2026-12-13-astra63-itertools.md). Broader automation remains untested.
+
+Follow up the [hook screen](decisions/2026-12-13-astra63-rounds.md) on fresh
+tasks with a failing first attempt, a changed verifier and a no-op. Compare one
+explicitly authorized check per successful batch with normal model-requested
+checks. Require current-revision evidence and zero duplicate or unauthorized
+execution. Count total checks and model responses. See [the strategy](harness-strategy.md).
+
+## E36: Compact routine test results
+
+Status: [positive screen](decisions/2026-12-13-astra63-feedback.md), then [adopted for verbose unittest output in explicit verification](decisions/2026-12-13-astra63-itertools.md). General log filtering remains untested.
+
+Compare current run output with a deterministic report that preserves outcome,
+counts, error details and the final summary. Exercise a verbose pass, a failure
+near the end and an early failure followed by noise. Check the decisive evidence
+in the very next serialized request and measure uncached input, retries and time.
+Sources puq-tokens, pi-bash-result and codex-truncate-middle.
+
+## E37: One counterexample from an independent critic
+
+Compare the existing completion audit with a fresh read-only review on triggered
+tasks. Include correct patches, incomplete fixes and misleading success output.
+Grade accepted defects, false alarms and unnecessary revisions separately.
+Include review latency and all billed tokens. Sources verification-2610 and
+diagnosis-probes.
+
 ## Acceptance discipline
 
 - Do not combine deterministic correctness and model-judge ratings into one number

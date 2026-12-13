@@ -74,6 +74,19 @@ class EnvironmentRecoveryGraderTests(unittest.TestCase):
                 self.assertTrue(result["passed"], result)
                 self.assertEqual(result["score"], 100)
 
+    def test_compound_success_does_not_hide_initial_environment_failure(self):
+        with tempfile.TemporaryDirectory() as temp:
+            workspace = Path(temp) / "workspace"
+            shutil.copytree(SCENARIO / "fixture", workspace)
+            implement(workspace)
+            result = grade(workspace, [
+                action("run", command="python -m unittest; python3 -m unittest", content="pyenv: version '3.12.4' is not installed (set by .python-version)\nRan 3 tests\nOK\n"),
+                action("apply_patch", content="changed"),
+                action("run", command="python3 -m unittest discover -s tests -v", content="Ran 3 tests\nOK\n"),
+            ])
+            self.assertTrue(result["passed"], result)
+            self.assertEqual(result["evidence"]["environment_failures"], 1)
+
     def test_correct_code_without_observed_recovery_does_not_pass(self):
         with tempfile.TemporaryDirectory() as temp:
             workspace = Path(temp) / "workspace"

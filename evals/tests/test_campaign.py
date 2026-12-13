@@ -120,6 +120,21 @@ class CampaignTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.manifest(**kwargs)
 
+    def test_missing_checkpoint_usage_blocks_result(self):
+        cell = self.manifest()["cells"][0]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.evidence(root, cell)
+            path = root / "trajectory.json"
+            trajectory = campaign.read(path)
+            trajectory["checkpoint_usage"] = [{"usage_unavailable": True}]
+            campaign.save(path, trajectory)
+            with self.assertRaisesRegex(ValueError, "incomplete checkpoint usage"):
+                campaign.inspect_result(root, cell)
+            trajectory["checkpoint_usage"] = [{"prompt_tokens": 700, "output_tokens": 20}]
+            campaign.save(path, trajectory)
+            self.assertTrue(campaign.inspect_result(root, cell)["passed"])
+
     def test_missing_activation_or_usage_blocks_result(self):
         cell = self.manifest()["cells"][0]
         with tempfile.TemporaryDirectory() as tmp:
@@ -219,6 +234,24 @@ class CampaignTests(unittest.TestCase):
             self.assertIn("protocol", state["halted"])
             self.assertFalse(state["completed"]["cell-0000"]["passed"])
             self.assertAlmostEqual(state["estimated_cost_usd"], 0.1)
+
+    def test_assertion_audit_failure_preserves_accounting_and_stops(self):
+        for error in (AssertionError(), AssertionError("inventory mismatch")):
+            with self.subTest(error=str(error)), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                self.initialize(root, self.manifest())
+                with patch.object(campaign, "inspect_result", side_effect=error):
+                    calls, state = self.execute_mocked(root)
+                self.assertEqual(calls, [0])
+                self.assertEqual(state["halted"], str(error) or "AssertionError")
+                self.assertFalse(state["completed"]["cell-0000"]["passed"])
+                self.assertAlmostEqual(state["estimated_cost_usd"], 0.1)
+                self.assertGreater(state["elapsed_seconds"], 0)
+                self.assertNotIn("running", state)
+                self.assertFalse(state["complete"])
+                with patch.object(campaign, "source_digest", return_value="frozen"):
+                    with self.assertRaisesRegex(ValueError, "halted"):
+                        campaign.execute(root, "unused")
 
     def test_manifest_tampering_and_concurrent_controller_are_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,0 +1,43 @@
+{
+  "id": "astra63_numbers_1212",
+  "title": "Astra 6.3 numbers screen",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "Replace four-character line tags with plain line numbers on read and grep, updating only matching tool guidance. Contextual patches no longer consume the tags. Repeated source should cost fewer input tokens.",
+  "falsified_if": "No reduction in summed gross input over both coding tasks or failed correctness or protocol",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "numbers",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "existing_codebase_edit",
+    "multifile_order_cancellation_fixed_tests"
+  ],
+  "deterministic_outcomes": [
+    "external task grader and verification after edits",
+    "model, reasoning, priority, tools and payload activation"
+  ],
+  "efficiency_outcomes": [
+    "primary summed gross input over both coding tasks",
+    "tool and model calls",
+    "time",
+    "gross and cached tokens",
+    "legacy cost proxy"
+  ],
+  "decision_rule": "Signal from astra63-followups-1212 v2plan2 1:2, read results at lines 159\u2013165. Frozen engine copies selected by variant ID in screen.py. Seed 6321, simple first, shuffle coding order then each adjacent pair. Six runs, 720 seconds total and $4 between runs using legacy 10/1/50 per million. Stop on first failure, absent activation or incomplete usage. Require all grades, at least 10% less pooled input with no increase in pooled model calls or failed edits, at most 15% pooled elapsed and proxy regression. Advance only to fresh validation. No promotion."
+}

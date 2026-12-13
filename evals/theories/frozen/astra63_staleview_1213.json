@@ -1,0 +1,40 @@
+{
+  "id": "astra63_staleview_1213",
+  "title": "Return the already-read current function on guarded mismatch",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "valmemory cell3/6 rejected a stale patch on response 1 then read source on response 2. Return bounded current source with the rejection and rearm the digest to avoid that read.",
+  "falsified_if": "Insufficient rejection, failed grade, overwrites or no response gain",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "verify",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "stale_4",
+    "stale_6"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "both stale edits blocked, exact refreshed body in treatment, external comments retained, cumulative hidden tests and project checks pass"
+  ],
+  "efficiency_outcomes": [
+    "primary coding responses",
+    "inspections, time, tools, input, cache, output and proxy"
+  ],
+  "decision_rule": "External astra63-staleview-1213/study.py seed 6793 randomized adjacent pairs simple first six serial launches $4 between launches 10/1/50 proxy timeout 600s. Stop invalid protocol or grade. Advance only with all gates, at least one pooled coding response saved, fewer inspection calls, neither task worse in responses, pooled time and proxy <=120% for latency noise. Screen only, seeded stale snapshot."
+}

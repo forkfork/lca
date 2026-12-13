@@ -1,0 +1,40 @@
+{
+  "id": "astra63_cache_1212",
+  "study_kind": "screen",
+  "title": "Astra 6.3 cache screen",
+  "hypothesis": "Changing only the requested service tier from priority to default may improve cache reuse after the first call. Inspect stable prefixes, cold start separately and token attribution.",
+  "falsified_if": "Any failed gate or no reduction in coding uncached input after first response",
+  "source_ids": [],
+  "control_variant": "baseline",
+  "minimum_runs_per_cell": 1,
+  "scenarios": [
+    "simple_prompt",
+    "existing_codebase_edit"
+  ],
+  "variants": [
+    {
+      "id": "baseline",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "cache",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "deterministic_outcomes": [
+    "independent artifact grade",
+    "verification after edits",
+    "wire model, reasoning, tier, tool description and session cap audit"
+  ],
+  "efficiency_outcomes": [
+    "primary coding uncached input after first response",
+    "calls by tool",
+    "elapsed time",
+    "cache, gross tokens and GPT-6 proxy cost"
+  ],
+  "decision_rule": "Seed 6313, four serial cells, adjacent pairs randomized after simple-first ordering. Stop on failed grade, activation or missing usage, 600 s per screen and $3 between cells at legacy GPT-6 proxy 10/1/50 per million. Advance to fresh validation only with at least 20% lower primary metric and higher follow-up cache fraction, no more than 20% coding time or proxy regression and both controls single-response correct. No adoption. Signal from astra63-engines-1212 cells 4 call 5 and 2 calls 2\u20133. Frozen external screen.py selects engine copy by variant id via run_once. Requires that runner, not stock campaign.py."
+}

@@ -1,0 +1,42 @@
+{
+  "id": "astra63_create_1213",
+  "title": "Literal creation with explicit content and old diff support",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "astra63-raw-1213/raw3/transcript.log.jsonl 1:3 and 1:5 introduced and repaired a leading space. Follow up the raw creation screen with a dedicated content field that removes per-line prefixes while preserving old diff callers.",
+  "falsified_if": "Any incorrect artifact, bypass, protocol or compatibility failure, or unacceptable operational overhead.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "literal",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "make_tabs",
+    "literal_delta",
+    "python_indent"
+  ],
+  "deterministic_outcomes": [
+    "correct single-call arithmetic",
+    "byte-exact new file, existing index edit, protected fixtures, actual successful python3 verify.py",
+    "all outgoing schemas and actual create encodings checked, prior diff compatibility"
+  ],
+  "efficiency_outcomes": [
+    "primary remove model line encoding with no extra repairs",
+    "calls, elapsed, prompt, cache, generated, proxy"
+  ],
+  "decision_rule": "External astra63-create-1213/study.py, seed 6347, two randomized adjacent matched blocks simple first then three coding tasks each. 16 serial launches, 720s and $5 between launches at 10/1/50 proxy. Stop on failure, missing usage or invalid protocol. Narrow adoption only for explicit create_file content on tested tool surface after all grades, legacy, full suite and activation checks. Require zero treatment format failures, no additional pooled new-file edits or repairs and at most one additional model round pooled. Guard pooled coding elapsed and cost <=115% each (allow short call noise), neither >125% on any two-run task. Also require one-sided 90% paired bootstrap upper limits <=120% for pooled coding time and cost (10000 resamples of six matched pairs, seed 6347). Otherwise keep default and investigate. No long-task claim."
+}

@@ -1,0 +1,41 @@
+{
+  "id": "astra63_rawgrep_1213",
+  "title": "Literal grep ranges with unchanged read labels",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "locate vk5 response 1 delivered 71 lines with repeating line labels. Literal grep blocks could reduce model input and preserve contextual patching.",
+  "falsified_if": "Missing delivery, grade failure, extra repairs or no gross input saving",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "verify",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "py_last",
+    "lua_bool"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "scope and hidden and requested tests",
+    "literal grep activated for both tasks and no additional failed patches"
+  ],
+  "efficiency_outcomes": [
+    "primary gross coding input",
+    "responses, tools, output, cache, time and proxy"
+  ],
+  "decision_rule": "External astra63-rawgrep-1213/study.py seed 6583 simple then randomized adjacent pairs six serial launches $5 between launches proxy 10/1/50 timeout 600s. Stop invalid protocol or grade. Advance only with all deterministic outcomes, >=2% pooled coding input saved to justify representation change, neither task worse in responses and pooled coding elapsed and proxy <=120% for short-run noise. Screen only."
+}

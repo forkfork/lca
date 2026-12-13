@@ -1,0 +1,45 @@
+{
+  "id": "astra63_lifecycle_1212",
+  "title": "Developer placement through session restore and forced compaction",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "The near-full cache reuse in astra63-prefix-labels-1212 fresh5 call 4 versus fresh4 call 4 should persist when a normal Astra 6.3 turn is saved and restored. Split only core requests, leaving summary requests unchanged. Project rules must survive, and untrusted file content must stay data.",
+  "falsified_if": "No reduction in summed uncached input after the first call on each coding task or failed correctness or protocol",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "prefix",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "existing_codebase_edit",
+    "context_boundary_edit"
+  ],
+  "deterministic_outcomes": [
+    "verified handoff only, no adoption of file instructions",
+    "project marker and exact prompt reassembly",
+    "session identity and history restored, summary call counted and latest correction retained",
+    "independent artifact tests, scope and replay"
+  ],
+  "efficiency_outcomes": [
+    "primary summed uncached input after the first call on each coding task",
+    "tool and model calls",
+    "time",
+    "gross and cached tokens",
+    "legacy cost proxy"
+  ],
+  "decision_rule": "External study.py in astra63-lifecycle-1212 selects frozen engine copies by arm. Add identical AGENTS.md and untrusted handoff fixtures in both coding pairs. Real first turn reads an ID, save and reload, then run the coding turn. Context boundary also forces live summarization of history with active request preserved. All requests including summaries count. Post-first means excluding only initial handoff call per coding cell. Seed 6328, simple first then shuffled coding order and shuffled adjacent pairs. Six serial launches, $3 between launches at legacy 10/1/50 rates and 600 seconds overall. Stop on any failure or incomplete usage. Advance to wider testing only if all checks pass, pooled post-first uncached input drops at least 20% with higher hit fraction on both tasks, no extra pooled rounds, and pooled time and proxy at most 115% of baseline. No adoption from this screen."
+}

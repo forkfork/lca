@@ -1,0 +1,43 @@
+{
+  "id": "astra63_prefix_replication_1212",
+  "title": "Astra 6.3 developer prefix on fresh grep and repeated-text tasks",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "Keep the first system paragraph in instructions and encode the remaining unchanged LCA guidance as the first developer input. The provider may reuse it along with conversation history. Only test controlled fixtures with no project-specific instruction files.",
+  "falsified_if": "No reduction in summed uncached input after the first call on each coding task or failed correctness or protocol",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "prefix",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "grep_evidence_edit",
+    "repeated_text_edit"
+  ],
+  "deterministic_outcomes": [
+    "external task grader and verification after edits",
+    "model, reasoning, priority, tools and payload activation"
+  ],
+  "efficiency_outcomes": [
+    "primary summed uncached input after the first call on each coding task",
+    "tool and model calls",
+    "time",
+    "gross and cached tokens",
+    "legacy cost proxy"
+  ],
+  "decision_rule": "Signal from prefix cells 2\u20135, 57% fewer follow-up uncached tokens, 9.5% slower. Independent replication on two unseen offline fixtures. Seed 6327, simple first then shuffled tasks and shuffled adjacent arms, one each. Six serial runs, 480 seconds, $2 legacy proxy between cells. Run via fresh_screen.py. Verify model, priority, reasoning and exact prompt reassembly, successful unittest evidence after final edits and byte-identical replay. Stop on protocol, grade or usage failure. Advance to wider validation with >=20% less pooled uncached post-first input, higher hit fraction on both tasks, no extra pooled rounds and <=15% pooled latency and proxy regression. No adoption."
+}

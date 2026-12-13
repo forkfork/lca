@@ -1,0 +1,42 @@
+{
+  "id": "astra63_feedback_paired_1213",
+  "title": "Incremental digest on automatic checks paired",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "astra63-feedback-1213 auto2 1:2 and digest2 1:3 transcripts show the same failure. Compare auto alone against automatic checks with verbose unittest pass lines omitted. Require every automatic result visible on next request, marker in paired only and exact failure retained.",
+  "falsified_if": "No gain, lost failure, repeated check or incorrect artifact.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "paired",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "threshold",
+    "migration"
+  ],
+  "deterministic_outcomes": [
+    "single-call arithmetic",
+    "public and hidden tests and scope",
+    "failed migration before repair and successful check after final patch",
+    "request audits and no duplicate checks"
+  ],
+  "efficiency_outcomes": [
+    "primary pooled coding uncached input",
+    "elapsed, cost, tools, input, cache, output"
+  ],
+  "decision_rule": "External astra63-paired-1213/study.py paired, seed 6363. Six serial cells, simple first then shuffled pairs. 420s and $3 between launches 10/1/50 proxy. Halt on failed grade, absent activation or invalid protocol. Advance to fresh validation only with all correct, no duplicate checks, mechanism on both tasks, >=10% lower pooled coding uncached input, no task worse on primary, pooled elapsed and proxy <=115% each. Screen only."
+}

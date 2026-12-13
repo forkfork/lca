@@ -1,0 +1,41 @@
+{
+  "id": "astra63_disposable_1213",
+  "title": "Retire search snippets after successful edits",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "rawgrep vk5 requests 2 through 4 repeat a 5917-character search even after patching. Retire successful tagged grep snippets in outgoing requests after successful patch within the turn, preserving range receipts and full session.",
+  "falsified_if": "Failure of delivery, grade, verification or resource limits",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "verify",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "combined",
+    "valkey_sds"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "independent public hidden and scope grades",
+    "post-edit receipt on both tasks, retained reads and failures, ordered Python checks and C diff and regression tests"
+  ],
+  "efficiency_outcomes": [
+    "primary pooled coding prompt tokens",
+    "cache, proxy, elapsed, calls, repeated inspection"
+  ],
+  "decision_rule": "External astra63-disposable-1213/study.py seed 6607 simple then shuffled pairs, six serial launches $5 between launches at 10/1/50 proxy timeout 600s. Stop invalid protocol or grade. Advance only if all deterministic gates, >=3% pooled coding prompt saving for added bookkeeping, no per-task response increase, no more repeated identical inspection calls, pooled uncached and proxy <=110% for cache risk, elapsed <=120% for latency noise. Screen only."
+}

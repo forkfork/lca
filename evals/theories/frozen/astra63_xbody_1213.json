@@ -1,0 +1,42 @@
+{
+  "id": "astra63_xbody_1213",
+  "title": "Focused definition context across languages",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "vkbody vk3 response 1 returned full memtoull saving read vs vk2. Expanding short matched top-level declarations for <=8 hits can save inspection in Lua and Python while broad search stays identical.",
+  "falsified_if": "Missing body, invalid protocol, failed grade, no round saved or excessive cost",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "verify",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "splits",
+    "lua_number"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "scope and public and hidden tests",
+    "both treatment bodies delivered and requested tests passed",
+    "offline C Lua Python focused and broad checks"
+  ],
+  "efficiency_outcomes": [
+    "primary pre-edit rounds",
+    "calls, reads, tokens, proxy and elapsed"
+  ],
+  "decision_rule": "External astra63-xbody-1213/study.py seed 6537 simple then randomized adjacent pairs six serial launches $5 between launches proxy 10/1/50 timeout 600s. Stop invalid protocol or grade. Advance only with all deterministic outcomes, >=1 pooled coding pre-edit round saved, neither task worse in model calls and pooled coding elapsed, proxy and gross input <=115% for short-task variation. Screen only."
+}

@@ -1,0 +1,41 @@
+{
+  "id": "astra63_recall_1213",
+  "title": "Recover a prior read after simulated compaction",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "predmix vk6 and vk20 edited on response one with a supplied read. Can previously displayed text alone save responses on follow-ups without a new lookup?",
+  "falsified_if": "No response gain, invalid grades, missing activation, extra I/O or cost regression",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "verify",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "named_field",
+    "py_last"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic no cache",
+    "independent public hidden scope grades",
+    "exact 32-line excerpt only from seeded prior read, no new lookup, requested test passes"
+  ],
+  "efficiency_outcomes": [
+    "primary coding responses",
+    "model tools, input cache output proxy and time"
+  ],
+  "decision_rule": "External astra63-recall-1213/study.py seed 6693 randomized adjacent pairs simple first six serial launches $3 between launches proxy 10/1/50 timeout 480s. Stop invalid protocol or grade. Advance only with deterministic gates, >=1 pooled coding response saved and neither pair worse, pooled elapsed and proxy <=115% for short-run variation. Screen only, seeded same-revision history, no cold-start or production claims."
+}

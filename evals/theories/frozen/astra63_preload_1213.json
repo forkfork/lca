@@ -1,0 +1,42 @@
+{
+  "id": "astra63_preload_1213",
+  "title": "Remove a model round via preload",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "astra63-create-1213/literal4/transcript.log.jsonl 1:1 read, 1:2 patches, 1:3 verification in separate rounds. Provide the explicitly named, bounded index.txt snapshot as prior data before the task; eliminate index reads on both tasks.",
+  "falsified_if": "No model round saved, absent mechanism or failed artifacts.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "preload",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "make_tabs",
+    "literal_delta"
+  ],
+  "deterministic_outcomes": [
+    "single-call arithmetic",
+    "exact bytes and scope",
+    "successful verification after edits, no bypass",
+    "outgoing requests checked"
+  ],
+  "efficiency_outcomes": [
+    "primary pooled coding model responses",
+    "time, cost, tool operations, cache, output"
+  ],
+  "decision_rule": "External astra63-rounds-1213/study.py preload, seed 6352. Six serial cells simple first then randomized pairs. 360s, $2 between calls at 10/1/50 proxy. Stop failed grade, protocol or activation. Advance only all correct and verified, mechanism observed both tasks, >=1 fewer response each coding task, pooled coding elapsed and cost <=110% each. Screen only."
+}

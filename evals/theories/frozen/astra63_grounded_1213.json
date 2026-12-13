@@ -1,0 +1,41 @@
+{
+  "id": "astra63_grounded_1213",
+  "title": "Valkey grounded simplification",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "astra63-valkey-1212/vk3/transcript.log.jsonl Replace verbatim grounding rule with evidence and accuracy requirement; vk3 1:4 reread regression.c written at 1:3. Reduce tool calls on coding tasks.",
+  "falsified_if": "No pooled reduction or incorrect results",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "grounded",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "valkey_sds",
+    "valkey_util"
+  ],
+  "deterministic_outcomes": [
+    "correct control",
+    "hidden C tests, scope, regression test passes on patch and fails on original",
+    "Valkey instructions present, all outgoing roles and model settings verified"
+  ],
+  "efficiency_outcomes": [
+    "primary coding tool calls",
+    "calls, elapsed, input, cache, output, proxy, updates and reads"
+  ],
+  "decision_rule": "External astra63-simplify-1213/study.py grounded source trees. Seed 6332, simple first then shuffled pairs. 6 serial runs, 600s total, $5 between launches 10/1/50 proxy. Stop on failure or protocol violation. Advance only all grades, correct claims, observed gcc test and diff check, >=10% lower pooled coding tool calls, no increase in pooled coding responses, pooled time and proxy <=115%, mechanism (fewer updates or reads) observed. Screen only."
+}

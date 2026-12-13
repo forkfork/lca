@@ -1,0 +1,43 @@
+{
+  "id": "astra63_itertools_1213",
+  "title": "Opt-in post-edit command with compact unittest feedback",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "astra63-feedback-1213/auto2 1:2 and astra63-paired-1213/paired3 1:2 returned verification inline. Validate the opt-in verification mode directly against production on more-itertools 1681cea3 with seeded defects.",
+  "falsified_if": "Missing evidence, activation failure or unacceptable quality, checks, cost, time or round count.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "verify",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "windows",
+    "splits",
+    "combined"
+  ],
+  "deterministic_outcomes": [
+    "one response arithmetic",
+    "unchanged tests and scope, 36 upstream tests plus hidden cases",
+    "combined must observe WindowedTests failure after first fix and then repair",
+    "all request arms audited"
+  ],
+  "efficiency_outcomes": [
+    "primary coding model responses",
+    "elapsed, proxy, actual checks, input, output, cache and tools"
+  ],
+  "decision_rule": "External astra63-itertools-1213/study.py two blocks randomized adjacent pairs seed 6371 simple first, 16 launches, 960s and $7 between launches 10/1/50 proxy. Stop failed grade or invalid protocol. Opt-in CLI only if all grades, post-edit automatic checks and compact receipts on every treatment coding cell, no duplicated checks for same revision, no additional total checks, >=1 fewer response per coding pair on average with no task worse in aggregate, pooled time and cost <=115% of base (short-call variance), one-sided 90% paired bootstrap upper ratios <=125% each (10000 resamples of six coding pairs with seed 6371), local negative and full suite pass. Otherwise keep experimental. No default or long-task adoption."
+}

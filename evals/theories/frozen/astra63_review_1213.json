@@ -1,0 +1,41 @@
+{
+  "id": "astra63_review_1213",
+  "title": "Counterexample review with and without author claims",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "astra63-itertools-1213/verify2/transcript.log.jsonl 1:5 reports successful chunking fix and tests. On synthetic variants remove prior author claims to reduce anchoring. Identical candidate and evidence, no tools.",
+  "falsified_if": "No extra genuine detection or false alarm.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "fresh",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "review_bug",
+    "review_clean"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "executable counterexample on flawed variant and PASS on correct code",
+    "one response and no tools"
+  ],
+  "efficiency_outcomes": [
+    "primary correct decisions",
+    "model calls time proxy tokens"
+  ],
+  "decision_rule": "External astra63-review-1213/study.py seed 6382 six serial cells, simple first then shuffled pairs. $2 between launches at 10/1/50 proxy, 240s. Stop invalid activation or failed grade. Advance only if fresh correct on both and improves decisions with no false rejection. Tie drops context reset as an accuracy intervention. Screen only."
+}

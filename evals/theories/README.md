@@ -3,6 +3,11 @@
 Theory manifests connect research to controlled LCA experiments. They are
 pre-registration records, not summaries written after seeing results.
 
+Follow [the acceptance criteria guide](../EXPERIMENTS.md#choose-acceptance-criteria-before-running)
+when writing the decision rule. For simplification, specify the complexity
+removed and acceptable losses. Matching the control can be sufficient to
+advance to validation.
+
 The causal chain is:
 
 `source observation -> mechanism -> harness treatment -> observable outcome -> decision`

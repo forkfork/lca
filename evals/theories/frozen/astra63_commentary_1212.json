@@ -1,0 +1,42 @@
+{
+  "id": "astra63_commentary_1212",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "title": "Astra 6.3 commentary comparison",
+  "hypothesis": "Use a one-sentence opening plan with the first inspection and milestone commentary with actions. Reserve update_plan for explicit tracked checklists. This should reduce planning overhead while retaining visibility.",
+  "falsified_if": "Required behavior does not activate or no improvement in total coding output tokens",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "context_mode": "normal",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high"
+    },
+    {
+      "id": "commentary",
+      "engine": "lca",
+      "context_mode": "normal",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "existing_codebase_edit",
+    "multifile_order_cancellation_fixed_tests"
+  ],
+  "deterministic_outcomes": [
+    "artifact and verification after final edit",
+    "model, high effort, priority, tool and prompt audit",
+    "successful edit replay against fixtures"
+  ],
+  "efficiency_outcomes": [
+    "primary total coding output tokens",
+    "tool and model calls",
+    "input and output tokens, caching, elapsed seconds and legacy cost proxy"
+  ],
+  "decision_rule": "Original Codex cells 3 and 5 used three and one commentary messages alongside tools. LCA prefix4 1:2 had a separate plan and six commentary messages. Fresh isolated engine copies by arm ID, seed 6325. Shuffle coding tasks and each adjacent pair. Six serial launches, control first, 720 seconds and $4 between cells at legacy 10/1/50 rates. Stop on grade or protocol failure or missing usage. Advance to fresh validation only with all passes, at least 5% less coding output, no additional pooled rounds, no treatment checklist calls, an opening with the task and verification accompanying tools in both coding runs and at least one evidence-backed midtask update on cancellation. Manually review commentary, no unsupported claims, no more than 15% pooled time or proxy regression. No promotion."
+}

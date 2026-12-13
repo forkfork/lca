@@ -14,3 +14,4 @@
 ## Hypothesis experiments
 
 - Before designing or running any hypothesis experiment, read `evals/EXPERIMENTS.md` and follow its invariants and workflow. This includes registration, small screens, independent grading, evidence preservation, and a recorded decision; a screen never establishes adoption.
+- Match acceptance to the goal. For simplification, name the rule, branch, state or model obligation removed, account for complexity added elsewhere, and predeclare acceptable regressions. Comparable performance can qualify for validation. No universal speedup or token savings threshold applies.

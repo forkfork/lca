@@ -207,3 +207,55 @@ object-order changes, and usage-counter mismatches. It does not assign backend
 causes. New eval captures preserve serialized request bytes; older captures may
 have been decoded and re-encoded. The unsupported live cache-options probe and
 the promoted planning profile are archived; see `research/archive/README.md`.
+
+### Output token attribution
+
+To compare the cost of public progress messages, checklists and actual edit
+calls, pass one or more captured LCA cell directories to the offline analyzer.
+
+```bash
+python3 evals/analyze_output.py /path/to/control /path/to/treatment
+```
+
+The JSON report separates commentary, final answers, reasoning token counts
+and individual tool names. Each entry in `calls` corresponds to one model
+task response in order. Checkpoint generation is counted separately in
+`by_purpose.checkpoint` and included in the total. The driver saves intra-turn
+summaries as `checkpoint-NNNN-provider-request.json` and
+`checkpoint-NNNN-response.json`. These may contain private conversation data.
+Missing checkpoint usage blocks campaign acceptance and total cost estimates.
+Missing item attribution goes into `unattributed`. Missing
+responses, missing total usage or conflicting token totals stop the analysis.
+Counts include generated tool requests even if the harness later deferred them.
+Use the trajectory's completed events for executed tool counts. The analyzer
+uses LCA's per-response captures, so a Codex CLI trajectory with aggregate
+usage alone cannot supply these figures.
+
+### Paired conversation accounting
+
+For two captures from a multi-turn screen, run
+
+```sh
+python3 evals/analyze_conversation.py "$D/cell2" "$D/cell3"
+```
+
+See the [session memory trial](../research/decisions/2026-12-13-astra63-session-memory.md)
+for a worked example. Each cell contains directories numbered from 1 in
+conversation order. Each turn needs matching `job.json` inputs across arms,
+a `trajectory.json` containing **only that turn's** calls and usage, and
+identical `grade.json` and `regrade.json` files containing flat boolean gates.
+Check the number of turns against the registration before interpreting totals.
+
+The JSON output gives totals, per-turn counts and signed candidate-minus-base
+changes. It counts completed tools once, keeps failed turns in the totals and
+reports inspections separately. Inspect `failed_turns` before comparing
+efficiency. Runs with compactions are unsupported because their additional
+model usage needs separate accounting. The report does not expose raw prompts,
+commands or source excerpts.
+
+`patch_first_turns` counts turns where the first completed tool was a patch.
+`patch_first_successes` counts the subset where that patch succeeded.
+`immediate_patch_recoveries` counts failed patches immediately followed by a
+successful patch on the same literal path. These describe completion order.
+Check the actual tool requests before attributing a retry to a specific error
+or concluding the model reused context, especially with parallel calls.
