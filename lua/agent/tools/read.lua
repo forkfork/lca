@@ -16,29 +16,6 @@ local function split_lines(text)
 	return lines
 end
 
--- Generate a 4-char tag for a line based on its content and line number.
--- Used as a lightweight CAS token so the edit tool can verify the line
--- hasn't changed since it was last read.
-local TAG_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-
-local function line_tag(line_num, content)
-	-- Simple hash: mix line number with all content bytes
-	local h = line_num * 2654435761
-	for i = 1, #content do
-		h = ((h ~ content:byte(i)) * 2246822519) & 0xFFFFFFFF
-	end
-	h = ((h ~ (h >> 16)) * 2246822519) & 0xFFFFFFFF
-
-	local tag = {}
-	for _ = 1, 4 do
-		local idx = (h % #TAG_CHARS) + 1
-		tag[#tag + 1] = TAG_CHARS:sub(idx, idx)
-		h = math.floor(h / #TAG_CHARS)
-	end
-	return table.concat(tag)
-end
-
-read.line_tag = line_tag
 read.split_lines = split_lines
 
 function read.execute(args, context)
@@ -82,8 +59,7 @@ function read.execute(args, context)
 		last = offset - 1
 	end
 	for index = offset, last do
-		local tag = line_tag(index, lines[index])
-		local line = string.format("%d:%s: %s", index, tag, lines[index])
+		local line = string.format("%d: %s", index, lines[index])
 		if #output > 0 and bytes + #line + 1 > MAX_BYTES then
 			last = index - 1
 			byte_capped = true

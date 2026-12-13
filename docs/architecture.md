@@ -47,10 +47,10 @@ lua/agent/
 
   tools/
     ls.lua                 list directory entries
-    read.lua               read files with line tags for editing
+    read.lua               read numbered file slices
     find.lua               recursive file search
     grep.lua               content search with ripgrep
-    edit.lua               tagged line-range replacement
+    apply_patch.lua        contextual updates, creation and deletion
     write.lua              create or overwrite files
     run.lua                shell command execution
 
@@ -162,25 +162,25 @@ name, a call ID, and JSON arguments. For example, a native `write` call supplies
 
 The core dispatches only `_native_tool_calls` from the provider. Assistant prose
 and literal XML examples inside arguments are not parsed into executable calls.
-`edit` and `write` carry file content inside their JSON arguments.
+`apply_patch` and `write` carry file content inside their JSON arguments.
 
 `tool_protocol.lua` retains XML parsing helpers for legacy text and fixtures,
 strips protocol wrappers from display text, and formats tool-result evidence.
 The provider correlates native calls and outputs by call ID. XML appearing in
 stored evidence is a serialization detail, not the model's tool-dispatch protocol.
 
-The `read`, `grep`, and `edit` tools use short line tags to reduce accidental
-stale edits. `read` emits tagged lines; `grep` silently upgrades matches into
-bounded tagged source windows with a file snapshot receipt; and `edit` requires
-the matching start/end tags for the replacement range. A focused search can
-therefore go directly from `grep` to `edit` without a redundant read. Grep
-evidence is restricted to source inside the working tree and capped at two
-surrounding lines, eight files, twelve merged ranges, and 20 KB.
+The model can reuse visible source when it has enough context for the edit.
+Otherwise it can inspect a numbered slice with `read` or search with `grep`.
+Grep can return source windows with a file snapshot receipt, restricted to
+the working tree and capped at two surrounding lines, eight files, twelve
+merged ranges and 20 KB. Keep display labels out of patch hunks.
 
-If an `edit` is rejected because its tags are stale, the failure includes a
-small freshly tagged window around the requested range. The rejected edit never
-writes; the fresh evidence only lets the next model turn preserve concurrent
-changes and retry without a redundant read.
+For an update, `apply_patch` matches contextual hunks against the file it
+reads, validates the complete candidate and checks the original again before
+writing. A mismatch fails the operation without applying the patch. The
+model can inspect the changed area and retry. Changes outside the matched
+context can coexist with the patch. The final comparison still leaves a
+race between the last read and the write.
 
 ## Tool Execution
 
@@ -188,7 +188,8 @@ changes and retry without a redundant read.
 tools discovered at startup. Local tool names are stable:
 
 ```text
-ls read find grep edit write run
+ls read find grep apply_patch write run update_plan
+job_start job_status job_output job_stop job_wait
 ```
 
 `parallel.execute_batch` splits requested tools into two groups:
@@ -197,9 +198,9 @@ ls read find grep edit write run
   batch. They are converted to shell commands and spawned with libuv.
 - All other tools run through `tool_registry.execute` sequentially. This keeps
   file writes, edits, arbitrary shell commands, and MCP calls ordered.
-- After a successful `edit` or `write`, later mutations to the same resolved path
-  in the same batch are rejected. The model must re-read the file before making
-  another edit against the changed contents.
+- After a successful `apply_patch` or `write`, later mutations to the same resolved path
+  in the same batch are rejected. Combine independent hunks in one update. Base
+  dependent edits on the result of the earlier operation.
 
 Tool callbacks are reported to the REPL UI as each result arrives. Results are
 also returned in original batch order so the core loop can append tool-result

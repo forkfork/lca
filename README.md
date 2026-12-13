@@ -432,7 +432,7 @@ and a `path`.
   file into one operation. All hunks and syntax checks finish before writing.
 - `delete_file` needs only the operation type and path.
 
-Read/grep tags remain display labels and must not appear in patch content.
+Read and grep show numbered source lines. Omit the line numbers from patches.
 Context matching replaces explicit tag validation, so include enough unchanged
 context to distinguish repeated text. This is the tested function adapter, not
 Responses' native `apply_patch` tool or the freeform Begin/End Patch interface.

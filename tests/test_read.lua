@@ -14,12 +14,6 @@ local function green(s) return "\27[32m" .. s .. "\27[0m" end
 local function red(s) return "\27[31m" .. s .. "\27[0m" end
 local function dim(s) return "\27[2m" .. s .. "\27[0m" end
 
-local function assert_ne(left, right, message)
-	if left == right then
-		error(message or "values should differ")
-	end
-end
-
 local function assert_contains(text, needle, message)
 	if not text:find(needle, 1, true) then
 		error((message or "missing text") .. ": " .. needle)
@@ -51,14 +45,7 @@ end
 
 io.write("\n" .. dim("═══ Read Tool Tests ═══") .. "\n\n")
 
-run_test("line tags include content after byte 64", function()
-	local prefix = string.rep("a", 64)
-	local tag_a = read_tool.line_tag(1, prefix .. "x")
-	local tag_b = read_tool.line_tag(1, prefix .. "y")
-	assert_ne(tag_a, tag_b, "tags must change when long-line suffix changes")
-end)
-
-run_test("read output uses full-line tags", function()
+run_test("numbered source keeps long lines distinct without display hashes", function()
 	local path = tmp_dir .. "/long-line.txt"
 	local prefix = string.rep("a", 64)
 	write_file(path, prefix .. "x\n" .. prefix .. "y\n")
@@ -68,10 +55,14 @@ run_test("read output uses full-line tags", function()
 		error(result.content)
 	end
 
-	local tag_a = read_tool.line_tag(1, prefix .. "x")
-	local tag_b = read_tool.line_tag(2, prefix .. "y")
-	assert_contains(result.content, "1:" .. tag_a .. ": " .. prefix .. "x")
-	assert_contains(result.content, "2:" .. tag_b .. ": " .. prefix .. "y")
+	assert_contains(result.content, "1: " .. prefix .. "x\n2: " .. prefix .. "y")
+end)
+
+run_test("offset preserves absolute numbering, indentation and label-like source", function()
+	local path = tmp_dir .. "/offset.txt"
+	write_file(path, "skip\n  3:Ab12: keep\n\tlast")
+	local result = read_tool.execute({ path = path, offset = 2, limit = 2 }, { cwd = tmp_dir })
+	assert_contains(result.content, "2:   3:Ab12: keep\n3: \tlast")
 end)
 
 run_test("read caps oversized line requests", function()

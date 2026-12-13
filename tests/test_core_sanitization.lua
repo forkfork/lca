@@ -45,7 +45,6 @@ package.loaded["agent.providers"] = {
 
 local core = require("agent.core")
 local session_module = require("agent.session")
-local read_tool = require("agent.tools.read")
 
 local passed = 0
 local failed = 0
@@ -478,7 +477,6 @@ test("later read cannot invalidate an earlier mutation in one response", functio
 	local file = assert(io.open(target, "w"))
 	file:write("old\n")
 	file:close()
-	local tag = read_tool.line_tag(1, "old")
 	provider_response = function(request)
 		for _, message in ipairs(request.messages or {}) do
 			if tostring(message.text or ""):find("Tool dependency boundary reached", 1, true) then

@@ -84,7 +84,7 @@ run_test("honors glob", function()
 	end
 end)
 
-run_test("evidence mode returns editable tagged context", function()
+run_test("evidence mode returns editable numbered context", function()
 	write_file(tmp_dir .. "/evidence.lua", "local before = 1\nlocal needle = before + 1\nreturn needle\n")
 	local result = grep_tool.execute({ path = "evidence.lua", pattern = "needle" }, {
 		cwd = tmp_dir,
@@ -93,8 +93,7 @@ run_test("evidence mode returns editable tagged context", function()
 	assert_eq(result.is_error, false)
 	assert_eq(result.summary, "2 matches")
 	assert_contains(result.content, "[evidence.lua snapshot=")
-	assert_contains(result.content, "2:")
-	assert_contains(result.content, ": local needle = before + 1")
+	assert_contains(result.content, "2: local needle = before + 1")
 end)
 
 

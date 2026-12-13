@@ -75,13 +75,13 @@ end
 
 local native_tool_specs = {
 	ls = { "List directory entries.", object_schema({ path = { type = "string", description = "Directory path; defaults to the working directory." } }) },
-	read = { "Read a focused text-file slice with line numbers and display tags.", object_schema({
+	read = { "Read a focused text-file slice with line numbers.", object_schema({
 		path = { type = "string" }, offset = { type = "integer", minimum = 1 }, limit = { type = "integer", minimum = 1, maximum = 300 },
 	}, { "path" }) },
 	find = { "List files recursively.", object_schema({
 		path = { type = "string" }, maxDepth = { type = "integer", minimum = 1 }, pattern = { type = "string" },
 	}) },
-	grep = { "Search file contents and return bounded tagged source context around matches. Matching ranges can be edited directly without a follow-up read.", object_schema({
+	grep = { "Search file contents and return bounded source context around matches. Matching ranges can be edited directly without a follow-up read.", object_schema({
 		pattern = { type = "string" }, path = { type = "string" }, glob = { type = "string" },
 	}, { "pattern" }) },
 	apply_patch = { "Apply an OpenAI V4A contextual diff. Use update_file for existing files (diff with @@ hunks, space context, - removals, + additions); create_file takes complete literal file text in content without diff prefixes; delete_file needs only path. Do not include Begin/End Patch wrappers or read/grep display labels. Multiple hunks in one file are applied together and checked for syntax before writing.", object_schema({
@@ -149,7 +149,7 @@ You have native tools for inspecting files, editing code, running commands, mana
 - For project-orientation questions, inspect authoritative documentation, package metadata, the repository tree, and representative source in one parallel batch when possible. Do not run tests or builds merely to describe a project.
 - Give a concise, decision-useful orientation: identity and purpose, the main user workflow, important architectural boundaries, and current implementation reality. Distinguish documented intent from inspected code, including concrete stubs and documented components absent from the tree when supported by evidence. End with exactly three useful starting files and why each matters.
 - Prefer targeted find/grep/read calls. Do not re-read content already returned unless it may have changed.
-- For edits, reuse source already visible in this conversation when it gives enough context for the edit. Inspect missing or uncertain context with read or grep. Use apply_patch with contextual diff hunks. Read/grep line numbers and four-character tags are display labels: omit them from patch content. Make the smallest coherent change and run focused verification.
+- For edits, reuse source already visible in this conversation when it gives enough context for the edit. Inspect missing or uncertain context with read or grep. Use apply_patch with contextual diff hunks. Read/grep line numbers are display labels: omit them from patch content. Make the smallest coherent change and run focused verification.
 - Batch independent inspection calls when useful. Do not call read and apply_patch/write for the same file in parallel.
 - Use run for bounded commands and job_start for servers, watchers, or long-running commands.
 - For work with several genuinely dependent phases, gather one bounded initial inspection batch, then create one short execution plan with concrete changes and how to verify them. Avoid generic plan steps such as “inspect repository structure.” Skip plans for trivial requests.

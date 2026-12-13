@@ -296,7 +296,7 @@ local function summarize_tool_result(message)
 
 	local detail
 	if tool_name == "read" and path then
-		detail = "[old read result slimmed; re-read " .. path .. " if exact contents or line tags are needed; original was " .. tostring(#text) .. " bytes, " .. tostring(line_count(text)) .. " lines]"
+		detail = "[old read result slimmed; re-read " .. path .. " if exact contents are needed; original was " .. tostring(#text) .. " bytes, " .. tostring(line_count(text)) .. " lines]"
 	elseif tool_name == "run" and command then
 		detail = "[old run result slimmed; command=" .. compact_command(command, 160) .. "; original was " .. tostring(#text) .. " bytes]"
 	else

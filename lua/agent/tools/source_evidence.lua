@@ -56,7 +56,7 @@ local function append_range(output, source, first, last, budget)
 	output[#output + 1] = header
 	budget.bytes = budget.bytes + #header + 1
 	for line_number = first, last do
-		local line = string.format("%d:%s: %s", line_number, read.line_tag(line_number, source.lines[line_number]), source.lines[line_number])
+		local line = string.format("%d: %s", line_number, source.lines[line_number])
 		if budget.bytes + #line + 1 > MAX_BYTES then
 			output[#output + 1] = "[source evidence capped at " .. MAX_BYTES .. " bytes]"
 			return false
@@ -107,7 +107,7 @@ function evidence.enrich_grep(raw_output, cwd)
 	if #order == 0 then return raw_output, match_count end
 
 	local output = {
-		"[grep source evidence: use source text as patch context; omit line numbers and display tags]",
+		"[grep source evidence: use source text as patch context; omit line numbers]",
 	}
 	local budget = { bytes = #output[1] + 1 }
 	local range_count = 0
