@@ -1,0 +1,41 @@
+{
+  "id": "astra63_nolabels_1213",
+  "title": "Plain screen plain4 read large source without obsolete hashes. Remove line tag generation and guidance while keeping line numbers and contextual patching.",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "Plain screen plain4 read large source without obsolete hashes. Remove line tag generation and guidance while keeping line numbers and contextual patching.",
+  "falsified_if": "Missing activation, grade, verification or efficiency gate",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "plain",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "repeated_text_edit",
+    "existing_codebase_edit",
+    "multifile_order_cancellation_fixed_tests"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "independent scope and behavior checks, documented tests after patch"
+  ],
+  "efficiency_outcomes": [
+    "primary coding responses",
+    "tool calls time cache tokens and proxy"
+  ],
+  "decision_rule": "External astra63-nolabels-1213/study.py seed 6941 randomized adjacent pairs simple first, serial per worker. $5 per worker between launches, 1500s per worker, 10/1/50 proxy. Stop invalid protocol or failed grade. Simplification. Require all grades, post-edit verification, actual numbered evidence and no tag on candidate reads. Six matched coding pairs, two reversed workers, no increase in pooled patch failures. Require lower total input, no more than two extra responses pooled or per pair (small overhead for removing the hash contract), pooled elapsed and proxy <=110%, 90th percentile bootstrap of matched pairs within task, seed 6941 10000 draws, <=115% cost and time for provider noise. Adopt exact change only on pass."
+}

@@ -1,0 +1,40 @@
+{
+  "id": "astra63_lean_actions_1213",
+  "title": "Remove four overlapping batching and edit instructions. Transfer cell10/4 already patched in one response then ran tests.",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "Remove four overlapping batching and edit instructions. Transfer cell10/4 already patched in one response then ran tests.",
+  "falsified_if": "Missing activation, grade, verification or efficiency gate",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "lean",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "multi_location_edit",
+    "repeated_text_edit"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "independent scope and behavior checks, documented tests after patch"
+  ],
+  "efficiency_outcomes": [
+    "primary coding responses",
+    "tool calls time cache tokens and proxy"
+  ],
+  "decision_rule": "External astra63-actions-1213/study.py seed 6913 randomized adjacent pairs simple first, serial within screen. $2 between launches, 600s per screen, 10/1/50 proxy. Stop invalid protocol or failed grade. Simplification: four fewer model instructions, no added runtime or user obligations, no pooled increase in coding responses or patch failures. No task >1 response worse. Pooled coding cost and elapsed <=120% for short-run variation. Screen only."
+}
