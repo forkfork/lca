@@ -29,6 +29,46 @@ locally, move to the cloud mid-session, keep interacting while the agent works
 there, then bring the session and its changes home. The aim is for that handoff
 to feel seamless, with your conversation, plan, and queued work coming along.
 
+### How LCA used fewer model turns than Codex on Valkey
+
+We gave LCA and Codex CLI 0.177.3 the same two Valkey bug fixes, twice each,
+using GPT-6.3 Astra with high reasoning. **Both passed all four coding runs.**
+Each fix passed hidden C checks and came with a regression test that failed
+on the original source and passed on the fix.
+
+| Across four coding runs per harness | Codex CLI | LCA |
+|---|---:|---:|
+| Model responses | 31 | 21 |
+| Input tokens, including cache hits | 659,889 | 260,531 |
+| Uncached input tokens | 64,689 | 45,619 |
+| Output tokens | 6,886 | 6,944 |
+| Total tokens | 666,775 | 267,475 |
+| Elapsed time | 165.6 s | 146.8 s |
+
+LCA used **32% fewer model responses and 60% fewer total tokens**. It
+finished 11% faster. Two details in the traces help explain the gap.
+
+**An edit and its test can share a model turn.** In the first `memtoull`
+run, both agents wrote a regression test, watched it fail, fixed the code
+and verified the fix. Codex asked to run the compiler after each edit.
+LCA supplied the test command with each patch. The harness ran the command
+after the edit succeeded and returned both results together. That saved
+two trips to the model while preserving the failing test as evidence.
+
+**LCA started with a smaller request.** LCA's first request in that
+pair used 9,232 input tokens versus 14,495 for Codex. LCA also grouped
+independent searches and reads into two responses. Each avoided round
+saved another pass over the growing conversation. The agents generated
+almost the same amount of output across the benchmark.
+
+Codex also batched a patch and verification in the repeat run. It reused
+a higher fraction of cached input overall. Across both `memtoull` runs
+the harnesses took almost exactly the same time. Nearly all of LCA's
+time advantage came from `sdstrim`. These results describe two focused
+C tasks, and other workloads can favor different approaches.
+
+[Per-run results, tool sequences and measurement limits](research/decisions/2026-12-13-valkey-codex-lca.md)
+
 ## Let a session keep working in the cloud
 
 **LCA runs locally by default.** For one task in a disposable AWS MicroVM,
