@@ -31,41 +31,41 @@ to feel seamless, with your conversation, plan, and queued work coming along.
 
 ### How LCA used fewer model turns than Codex on Valkey
 
-We gave LCA and Codex CLI 0.177.3 the same two Valkey bug fixes, twice each,
-using GPT-6.3 Astra with high reasoning. **Both passed all four coding runs.**
-Each fix passed hidden C checks and came with a regression test that failed
-on the original source and passed on the fix.
+We gave LCA and Codex CLI 0.177.3 the same two Valkey bug fixes using
+GPT-6.3 Astra with high reasoning. Each harness ran each task six times in
+fresh sessions. **Both passed all 12 coding runs.** Every fix passed hidden C
+checks and included a regression test that failed on the original source.
 
-| Across four coding runs per harness | Codex CLI | LCA |
+| Across 12 coding runs per harness | Codex CLI | LCA |
 |---|---:|---:|
-| Model responses | 31 | 21 |
-| Input tokens, including cache hits | 659,889 | 260,531 |
-| Uncached input tokens | 64,689 | 45,619 |
-| Output tokens | 6,886 | 6,944 |
-| Total tokens | 666,775 | 267,475 |
-| Elapsed time | 165.6 s | 146.8 s |
+| Model responses | 85 | 63 |
+| Input tokens, including cache hits | 1,757,873 | 784,810 |
+| Uncached input tokens | 170,417 | 136,746 |
+| Output tokens | 20,114 | 20,792 |
+| Total tokens | 1,777,987 | 805,602 |
+| Estimated cost at illustrative rates | $4.30 | $3.06 |
+| Elapsed time | 454.1 s | 427.9 s |
 
-LCA used **32% fewer model responses and 60% fewer total tokens**. It
-finished 11% faster. Two details in the traces help explain the gap.
+**Why the token savings held up.** LCA used fewer tokens in all 12 pairs,
+saving 26% to 72% per pair and 55% overall. It started the first `memtoull`
+run with 9,232 input tokens versus 14,495 for Codex. LCA grouped independent
+inspections and attached a test command to each patch. The harness ran the
+test after a successful edit and returned both results together. Both agents
+saw the test fail before fixing the bug, but LCA finished in five model
+responses versus seven. Each avoided response saved another pass over the
+growing conversation. Codex also combined editing and testing in later runs.
 
-**An edit and its test can share a model turn.** In the first `memtoull`
-run, both agents wrote a regression test, watched it fail, fixed the code
-and verified the fix. Codex asked to run the compiler after each edit.
-LCA supplied the test command with each patch. The harness ran the command
-after the edit succeeded and returned both results together. That saved
-two trips to the model while preserving the failing test as evidence.
+**Why the cost difference was smaller.** Most of the input LCA avoided
+was cached. At $10 per million uncached input tokens, $1 per million cached
+tokens and $50 per million output tokens, LCA cost an estimated 29% less
+overall and less in 11 of 12 pairs. These are comparison rates, not a bill.
 
-**LCA started with a smaller request.** LCA's first request in that
-pair used 9,232 input tokens versus 14,495 for Codex. LCA also grouped
-independent searches and reads into two responses. Each avoided round
-saved another pass over the growing conversation. The agents generated
-almost the same amount of output across the benchmark.
-
-Codex also batched a patch and verification in the repeat run. It reused
-a higher fraction of cached input overall. Across both `memtoull` runs
-the harnesses took almost exactly the same time. Nearly all of LCA's
-time advantage came from `sdstrim`. These results describe two focused
-C tasks, and other workloads can favor different approaches.
+**Speed varied.** LCA took 6% less time overall and finished first in eight
+pairs. Individual runs ranged from 25% faster to 35% slower than Codex.
+On `memtoull`, LCA used about half as many tokens but took three seconds
+longer across six runs. All the net time savings came from `sdstrim`.
+Repeating two fixes tells us how consistent these results are on those
+tasks. Other workloads may behave differently.
 
 [Per-run results, tool sequences and measurement limits](research/decisions/2026-12-13-valkey-codex-lca.md)
 

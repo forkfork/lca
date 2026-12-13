@@ -1,0 +1,43 @@
+{
+  "id": "astra63_vkengines_n6_1213",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "title": "Valkey extension to six runs per engine and task",
+  "hypothesis": "Original vkengines cells 2 and 3 showed fewer LCA responses and gross tokens. Do both measures remain lower in two new blocks?",
+  "falsified_if": "LCA fails to reduce either pooled coding responses or gross tokens in the extension.",
+  "source_ids": [],
+  "control_variant": "codex",
+  "scenarios": [
+    "simple_prompt",
+    "valkey_sds",
+    "valkey_util"
+  ],
+  "variants": [
+    {
+      "id": "codex",
+      "engine": "codex_cli",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high"
+    },
+    {
+      "id": "lca",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "scope, hidden C, new regression passes and fails on original, verification audit"
+  ],
+  "efficiency_outcomes": [
+    "primary cumulative input including cache plus output",
+    "model responses via distinct cumulative usage updates or recorded requests",
+    "tool operations",
+    "uncached input",
+    "elapsed seconds",
+    "GPT-6 proxy cost"
+  ],
+  "decision_rule": "Descriptive extension, no adoption. Preserve prior four repetitions and report two additional repetitions separately and pooled for n=6 per engine per task. Pool only with matching frozen engine, CLI and fixture hashes. LCA 4c177b0, Valkey 8522802fe32a9b92231c3a1dbf1592aa5722c753. External astra63-vkengines-n6-1213/study.py seed 6973 simple first then shuffled adjacent task pairs, reverse arms in second block. 12 serial launches, $7 between cells 10/1/50 proxy and 1500s overall. Stop invalid protocol, grade or usage. Report paired totals, model responses via LCA requests and distinct Codex usage increases, tools and verification separately. Report paired median and range, wins and ties, per-task spread and sensitivity to leaving out one pair. Flag a direction for followup if both task families agree on pooled responses or gross tokens."
+}
