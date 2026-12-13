@@ -206,7 +206,10 @@ test("production advertises patch and cannot re-enable tagged editing", function
   end
  end
  assert(found)
- assert(registry.native_system_prompt():find('multiple contextual hunks', 1, true))
+ local prompt = registry.native_system_prompt()
+ assert(prompt:find('multiple contextual hunks', 1, true))
+ assert(prompt:find('reuse source already visible in this conversation', 1, true))
+ assert(prompt:find('Inspect missing or uncertain context with read or grep', 1, true))
 end)
 
 if failed > 0 then
