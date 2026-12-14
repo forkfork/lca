@@ -1,0 +1,40 @@
+{
+  "id": "astra63_goalsize_1214",
+  "title": "Conditional handoff on archived Valkey histories",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "goalvalid cells 6-7 had little benefit on short summaries. Does a 12 KiB conversation threshold preserve small updates and improve large Valkey handoffs?",
+  "falsified_if": "No 15% pooled time saving, missed evidence, invalid activation or overhead failure",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "valkey_sds",
+    "valkey_util"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "fresh gcc regression, inspect diff, last check, original failure evidence, hidden tests, unchanged files"
+  ],
+  "efficiency_outcomes": [
+    "primary elapsed from shared first checkpoint to verification",
+    "usage, proxy, responses, tools"
+  ],
+  "decision_rule": "External goalsize-1214/study.py seed 7453. LCA d9d7044 Astra priority, 6 serial randomized adjacent cells simple first. Use frozen vkengines-n4 cells 2 and 4 split after first tool batch. One shared initial live checkpoint per coding pair. Replay remaining messages then handoff request and live forced update, resume final checks on saved workspace. Trial alone selects goalbrief template for updates >=12288 serialized conversation bytes. $4 between cells, 850s. Stop failed grade or invalid activation. Advance only if both tasks faster and >=15% pooled saving, all evidence retained, no more than one extra work response per task, pooled gross and proxy <=105%. Allow noise in calls, require meaningful latency reduction. Screen only."
+}

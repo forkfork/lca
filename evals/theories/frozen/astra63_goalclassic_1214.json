@@ -1,0 +1,40 @@
+{
+  "id": "astra63_goalclassic_1214",
+  "title": "Revised API with bounded pytest display",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "goalcode-1214 cell2 used 6859 update tokens vs 1527 in cell3. Can concise updates preserve both a revision and the unchanged contract on fresh upstream projects?",
+  "falsified_if": "Any grade loss, inactive intervention or resource veto.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "pkg",
+    "cli"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "hidden behavior, upstream suites, scope, exact checks and count"
+  ],
+  "efficiency_outcomes": [
+    "primary elapsed through resumed implementation",
+    "update output, gross, proxy, responses, tools"
+  ],
+  "decision_rule": "External goalclassic-1214/study.py hashes seed 7812, d9d7044 frozen pilot Astra high priority. goalrev cell4 hit the 20000-byte tool cap. Fresh screen with classic pytest display for Packaging. Shared initial summary then two independent updates over scripted source and test histories. Only trial switches at 8192 tool bytes. Packaging 24.2 and Click 8.1.8. Six serial adjacent cells simple first, shuffled tasks and opposite coding order, $7 proxy between cells, 900s. Stop on failed grade or audit. Require all passes, fewer pooled update output tokens, >=15% pooled coding time savings to exceed timing noise, neither task >20% slower, <=110% pooled gross and proxy and <=2 extra responses per task to limit recovery. Screen only, advance to repeated validation or hold."
+}

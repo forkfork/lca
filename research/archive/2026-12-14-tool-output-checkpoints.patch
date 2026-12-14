@@ -1,0 +1,74 @@
+--- a/lua/agent/compaction.lua
++++ b/lua/agent/compaction.lua
+@@ -86,6 +86,28 @@
+ 
+ Keep each section concise. Preserve exact file paths, function names, and error messages.]]
+ 
++local CONCISE_UPDATE_PROMPT = [[Write a concise, self-contained handoff for the next agent.
++Aim for 350 words.
++Use headings Goal, Constraints, Progress, Decisions, Next steps and Evidence.
++Merge the previous summary with new events.
++Keep the current objective, scope, prohibitions, precise paths, phase, blockers, remaining work and required verification.
++Preserve concrete before/after observations, counts, command outcomes and evidence references needed to answer the user.
++Include reproducible commands once.
++Omit repeated logs, code listings, superseded plans and disposable paths unless still needed.
++Prefer completeness over the word target.]]
++
++-- Large user messages and prior checkpoints alone should not change the format.
++local function update_prompt(messages)
++	local tool_bytes = 0
++	for _, message in ipairs(messages) do
++		if message.role == "user" and message.tool_name then
++			tool_bytes = tool_bytes + #(message.text or "")
++			if tool_bytes >= 8 * 1024 then return CONCISE_UPDATE_PROMPT end
++		end
++	end
++	return UPDATE_SUMMARIZATION_PROMPT
++end
++
+ local serialize_messages
+ 
+ local function recent_turn_ast_block(session)
+@@ -112,7 +134,7 @@
+ 	end
+ 	if previous_summary then
+ 		prompt_text = prompt_text .. "<previous-summary>\n" .. previous_summary .. "\n</previous-summary>\n\n"
+-		prompt_text = prompt_text .. UPDATE_SUMMARIZATION_PROMPT
++		prompt_text = prompt_text .. update_prompt(messages_to_summarize)
+ 	else
+ 		prompt_text = prompt_text .. SUMMARIZATION_PROMPT
+ 	end
+--- a/tests/test_compaction.lua
++++ b/tests/test_compaction.lua
+@@ -167,6 +167,31 @@
+ 	assert_eq(found_output, true)
+ end)
+ 
++run_test("only tool-heavy updates use a concise handoff", function()
++	local function prompt(extra, previous)
++		local messages = {
++			{ role = "user", text = string.rep("p", 16384) },
++			{ role = "assistant", text = string.rep("a", 16384) },
++			{ role = "user", tool_name = "read", text = string.rep("x", 4096) },
++			{ role = "user", tool_name = "run", text = string.rep("y", extra) },
++		}
++		return compaction._build_summary_prompt(messages, previous, {})
++	end
++	local first = prompt(4096, nil)
++	local small = prompt(4095, "previous result")
++	local large = prompt(4096, "previous result")
++	assert_contains(first, "Create a structured context checkpoint")
++	assert_contains(small, "Update the existing structured summary")
++	assert_contains(large, "Aim for 350 words")
++	assert_contains(large, "Prefer completeness over the word target")
++	for _, text in ipairs({ small, large }) do
++		assert_contains(text, "<previous-summary>\nprevious result\n</previous-summary>")
++		assert_contains(text, "Preserve unfinished obligations")
++		assert_contains(text, "historical evidence")
++		assert_contains(text, "user non-goals")
++	end
++end)
++
+ run_test("summary prompt includes recent turn ast evidence", function()
+ 	local prompt = compaction._build_summary_prompt(
+ 		{

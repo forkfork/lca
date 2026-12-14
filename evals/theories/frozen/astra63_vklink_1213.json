@@ -1,0 +1,41 @@
+{
+  "id": "astra63_vklink_1213",
+  "title": "Scoped recall of a repeated standalone linker failure",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "vkfirstgrep trial2,10,11 failed to link sdswrite. Give only the extracted symbol pair when the same standalone link command is in project guidance to avoid repeat failures.",
+  "falsified_if": "No reduction in tasks with that link failure, failure to activate, incorrect grade or excess cost",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "valkey_sds",
+    "valkey_sds_alt"
+  ],
+  "deterministic_outcomes": [
+    "correct control",
+    "hidden C tests, scope, regression test passes on patch and fails on original",
+    "Valkey instructions present, all outgoing roles and model settings verified"
+  ],
+  "efficiency_outcomes": [
+    "primary tasks with observed sdswrite/_serverAssert link failure",
+    "all link failures, tools, responses, elapsed, tokens and proxy"
+  ],
+  "decision_rule": "External astra63-vklink-1213/study.py LCA d9d7044 Valkey 8522802fe32a9b92231c3a1dbf1592aa5722c753 seed 7019. Six serial runs, simple first, two phrasings of same defect, shuffled pairs and reversed coding order between arms. $4 proxy between launches 10/1/50, 600s. Stop invalid protocol or grade. Require delivery only for matching trial, post-edit compile/run and diff checks, all grades. Advance if fewer affected tasks (at least one avoided), no replacement linker errors, no more pooled coding responses and <=115% pooled elapsed and proxy for short-run variance. If control never hits issue inconclusive. Screen only."
+}

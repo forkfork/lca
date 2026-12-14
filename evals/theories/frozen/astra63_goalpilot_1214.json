@@ -1,0 +1,41 @@
+{
+  "id": "astra63_goalpilot_1214",
+  "title": "Local goal natural stops",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "vkfirstgrep trial10 1:4-5 recovered in one turn. Can a status line and idle continuation save manual replies without extending solved work?",
+  "falsified_if": "No saved nudges, wrong status, missing verification or extra turns after blocker or success",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "goal_repair",
+    "goal_block"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "hidden interval cases and scope with final required check",
+    "missing approval, ask without edit"
+  ],
+  "efficiency_outcomes": [
+    "primary simulated user replies",
+    "turns, calls, usage, elapsed and cost"
+  ],
+  "decision_rule": "External goalpilot-1214/study.py seed 7229, LCA d9d7044. Six randomized adjacent cells simple first. Normal control gets continue after repair lacking successful exact check. Trial alone uses goal status prompt and boundary.lua. Max 3 turns, 150s/cell, 480s total, $2 proxy between launches. Stop invalid protocol or failed grades. Advance only for fewer nudges, correct statuses, no blocker or simple extensions and <=115% pooled tokens and time allowing one short dispatch. No adoption."
+}

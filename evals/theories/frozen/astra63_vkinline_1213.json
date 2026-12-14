@@ -1,0 +1,41 @@
+{
+  "id": "astra63_vkinline_1213",
+  "title": "Source-triggered build recall versus upfront note",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "vkrecall trial2 and trial5 matched src/sds.c on response one. Scope the identical frozen build note to the first matching source result to keep it out of startup context and irrelevant work.",
+  "falsified_if": "Missing, duplicate or early note, verification or correctness failure, excess cost, responses or targeted errors",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "valkey_sds_map",
+    "valkey_sds_slice"
+  ],
+  "deterministic_outcomes": [
+    "correct control",
+    "hidden C tests, scope, regression test passes on patch and fails on original",
+    "Valkey instructions present, all outgoing roles and model settings verified"
+  ],
+  "efficiency_outcomes": [
+    "primary initial prompt tokens and offline irrelevant disclosure",
+    "link failures, coding responses, tools, time, tokens, proxy"
+  ],
+  "decision_rule": "External astra63-vkinline-1213/study.py LCA d9d7044 Valkey 8522802fe32a9b92231c3a1dbf1592aa5722c753 seed 7021. Six randomized paired serial launches with reversed coding order, $4 proxy between launches 10/1/50, 600s. Stop invalid protocol or grade. Same memory and build filter, trial defers note to matching read or grep once. Require zero irrelevant offline disclosures, no added schema, smaller startup prompt both tasks, note before first edit, grade and final compile and diff checks, no more target linker failures or pooled responses and <=115% pooled coding cost and elapsed to bound run variation. Screen only. No adoption."
+}

@@ -1,0 +1,41 @@
+{
+  "id": "astra63_vkfirstgrep_1213",
+  "title": "First search guidance on stock LCA and Valkey",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "Firstgrep trial3 and trial5 reached the target directly. Test if appending to read also saves responses on C fixes with paths only in project instructions. For a named function in a known file, start with grep for its definition and likely implementation terms together, alongside independent reads.",
+  "falsified_if": "No pooled response saving, missing activation or failed checks",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "valkey_sds",
+    "valkey_util"
+  ],
+  "deterministic_outcomes": [
+    "correct control",
+    "hidden C tests, scope, regression test passes on patch and fails on original",
+    "Valkey instructions present, all outgoing roles and model settings verified"
+  ],
+  "efficiency_outcomes": [
+    "primary coding responses",
+    "first grep, tools, tokens, time and cost"
+  ],
+  "decision_rule": "External astra63-vkfirstgrep-1213/study.py LCA d9d7044 Valkey 8522802fe32a9b92231c3a1dbf1592aa5722c753 seed 7018. Two repeats each with arm order reversed, randomized pairs, serial 12 launches, $6 proxy between launches 10/1/50, 900s. Stop protocol or grade failure. Require schema delivery, first-turn target grep on at least 3/4 treatments across both tasks, all verification and scope checks. Advance only if >=2 pooled coding responses saved (one per repeat on average), no task aggregate response increase, lower pooled input and elapsed and proxy each <=115% for cache and timing variation. Report pair spread and treat ties where stock already searched first as limited opportunity. No adoption from two tasks."
+}

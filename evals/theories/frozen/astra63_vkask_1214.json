@@ -1,0 +1,29 @@
+{
+  "id": "astra63_vkask_1214",
+  "title": "Astra as a batch memory selector",
+  "study_kind": "calibration",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "vkchat trial2 inspected sdsmapchars without needing linker history. Does a model recognize conversational intent better than the frozen heuristic?",
+  "falsified_if": "Either valid batch F0.5 does not exceed 0.927 or protocol failure",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "memory_route"
+  ],
+  "deterministic_outcomes": [
+    "valid IDs only, no tools, independent F0.5 calculation"
+  ],
+  "efficiency_outcomes": [
+    "F0.5 against frozen labels, time, tools, tokens and cost"
+  ],
+  "decision_rule": "External astra63-vkask-1214/study.py LCA d9d7044 seed 7024. Same 56 shuffled synthetic cases in two clean serial batches, 1 dollar between launches proxy 10/1/50, 300s. Stop invalid grade. Advance to per-turn tests only if both exceed frozen heuristic F0.5 and precision >=90%. No adoption."
+}

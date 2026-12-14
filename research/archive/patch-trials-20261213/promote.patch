@@ -1,0 +1,41 @@
+--- a/evals/patch_trials.lua
++++ b/evals/patch_trials.lua
+@@ -17,0 +18 @@
++local patch = require("agent.tools.apply_patch")
+@@ -18,0 +20 @@
++    patch.pending = nil
+@@ -43 +45,11 @@
+-    return result.output
++    local saved = {input=input, cwd=context.cwd}
++    local hints = {}
++    for _, label in ipairs({"A", "B"}) do
++        if result.output:match("\n" .. label .. " %(exit 0%) mismatches=0 fingerprint=%x+%s") then
++            saved[label] = args[label:lower()]
++            table.insert(hints, "To apply "..label.." use apply_patch update_file subject.py with diff @trial-"..label.." and check python3 -B probe.py")
++        end
++    end
++    saved.snapshot = snapshot
++    patch.pending = saved
++    return result.output .. "\n" .. table.concat(hints, "\n")
+--- a/lua/agent/tools/apply_patch.lua
++++ b/lua/agent/tools/apply_patch.lua
+@@ -35,0 +36,14 @@
++  local ref = type(args.diff) == "string" and args.diff:match("^@trial%-([AB])$")
++  if ref then
++   local saved = M.pending
++   M.pending = nil
++   if not saved or not saved[ref] or args.path ~= "subject.py" or args.type ~= "update_file" or context.cwd ~= saved.cwd then
++    return failure("No matching passing trial")
++   end
++   local ok, current = pcall(saved.snapshot, context.cwd)
++   if not ok or original ~= saved.input.original or current.original ~= original or
++      current.probe ~= saved.input.probe or current.workload ~= saved.input.workload then
++    return failure("Stale trial")
++   end
++   args = {path=args.path, type=args.type, diff=saved[ref]}
++  end
+--- a/lua/agent/tool_registry.lua
++++ b/lua/agent/tool_registry.lua
+@@ -91 +91 @@
+-	apply_patch = { "Apply an OpenAI V4A contextual diff. Use update_file for existing files (diff with @@ hunks, space context, - removals, + additions); create_file takes complete literal file text in content without diff prefixes; delete_file needs only path. Do not include Begin/End Patch wrappers or read/grep display labels. Multiple hunks in one file are applied together and checked for syntax before writing.", object_schema({
++	apply_patch = { "Apply an OpenAI V4A contextual diff. For a passing experiment use its @trial-A or @trial-B reference as diff instead of repeating the patch. Use update_file for existing files (diff with @@ hunks, space context, - removals, + additions); create_file takes complete literal file text in content without diff prefixes; delete_file needs only path. Do not include Begin/End Patch wrappers or read/grep display labels. Multiple hunks in one file are applied together and checked for syntax before writing.", object_schema({

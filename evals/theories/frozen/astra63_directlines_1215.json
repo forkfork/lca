@@ -1,0 +1,42 @@
+{
+  "id": "astra63_directlines_1215",
+  "title": "Direct verbose unittest feedback",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "goalcode cell2 sent 52 passing lines on direct run. Does reusing verification.output on direct python3 [-B] -m unittest messages cut gross tokens without losing diagnostics?",
+  "falsified_if": "Any grade or activation failure or resource veto.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "cancel",
+    "window"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "scope, independent suite and hidden behavior",
+    "reproduce and verify exact command, report failure and count",
+    "raw passing lines retained, request evidence"
+  ],
+  "efficiency_outcomes": [
+    "primary combined gross tokens",
+    "model and tool calls, proxy, seconds"
+  ],
+  "decision_rule": "External directlines-1215/study.py hashes, current working tree d9d7044 with concise updates and tail, Astra high priority, seed 1285, six serial shuffled adjacent cells simple first. Corrected audit distinguishes attached verification from direct shell messages after passlines cell3. Trial changes only direct run model message via existing unittest formatter. Stop failed grade or protocol. $4 proxy between launches and 600s. Advance to fresh validation only if >=5% pooled gross saving to justify parsing, no task gross increase >5%, pooled proxy <=105%, elapsed <=120% for timing jitter, no extra model calls per pair. Screen only."
+}

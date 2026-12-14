@@ -1,0 +1,31 @@
+--- a/evals/patch_trials.lua
++++ b/evals/patch_trials.lua
+@@ -12,7 +12,7 @@
+         assert(stat.type == "file" and stat.size <= 262144, "expected small regular fixture file")
+         return fs.read_file(path)
+     end
+-    return { original = read("subject.py"), probe = read("probe.py"), workload = read("workload.csv") }
++    return { original = read("policy.json"), probe = read("probe.py"), workload = read("workload.csv") }
+ end
+
+ local function compare(root, args, context)
+--- a/evals/patch_trials.py
++++ b/evals/patch_trials.py
+@@ -1,7 +1,7 @@
+ """Eval-only, trusted fixtures. Run a fixed probe on separate copies of the same inputs.
+
+ This isolates relative file writes, not arbitrary code or network access. Only the
+-Python module varies. Neither the command nor the file paths come from the model.
++JSON policy varies. Neither the command nor the file paths come from the model.
+ """
+ import concurrent.futures
+ import json
+@@ -14,7 +14,7 @@
+ def check(label, policy, probe, workload):
+     with tempfile.TemporaryDirectory(prefix="lca-trial-") as folder:
+         root = Path(folder)
+-        (root / "subject.py").write_text(policy)
++        (root / "policy.json").write_text(policy)
+         (root / "probe.py").write_text(probe)
+         (root / "workload.csv").write_text(workload)
+         with tempfile.TemporaryFile() as log:

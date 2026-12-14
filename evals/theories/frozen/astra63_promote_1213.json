@@ -1,0 +1,40 @@
+{
+  "id": "astra63_promote_1213",
+  "title": "Labcode trial3 and trial5 repeated a measured winner. Does passing its reference to apply_patch reduce output tokens?",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "Labcode trial3 and trial5 repeated a measured winner. Does passing its reference to apply_patch reduce output tokens?",
+  "falsified_if": "Missing activation, grade, verification or efficiency gate",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "probe_humanize",
+    "probe_dasherize"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "independent scope and behavior checks, observed scores, hidden compatibility behavior and terminal verification when edited"
+  ],
+  "efficiency_outcomes": [
+    "primary generated tokens",
+    "tool calls time cache tokens and proxy"
+  ],
+  "decision_rule": "External astra63-promote-1213/study.py seed 7016 randomized adjacent pairs simple first, serial within screen. $2 between launches, 600s per screen, 10/1/50 proxy. Stop invalid protocol or failed grade. Both arms use experiment. Trial adds passing patch reuse. Require correct references on both tasks, successful verification, grades and measurements. Require >=10% pooled coding output savings to justify state, neither task worse in responses, no patch failures. Report turn savings separately. No adoption. Pooled coding cost and elapsed <=120% for short-run variation. Screen only."
+}

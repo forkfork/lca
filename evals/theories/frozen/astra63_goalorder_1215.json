@@ -1,0 +1,41 @@
+{
+  "id": "astra63_goalorder_1215",
+  "title": "Independent goal artifact review",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "goalpilot cell3 passed a single required command. The scripted two-file partial repair fooled that gate. Will checking finished files catch natural false stops?",
+  "falsified_if": "No false stops to intercept, regression or overhead veto",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "release_sync",
+    "route_sync"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "scope, exact final files and fresh check",
+    "review count and status"
+  ],
+  "efficiency_outcomes": [
+    "primary false completions prevented",
+    "turns, tools, responses, usage, elapsed, proxy"
+  ],
+  "decision_rule": "External goalorder-1215/study.py hashes. Both arms d9d7044 plus local checkpoint and tail, same objective protocol Astra high priority, trial only enables trusted file predicate after verified complete with one generic corrective turn, no hidden contents in followup. After goalaccept cell2 supplemental command pause both arms instruct required command last. Weak check covers first line only. Seed 7281 six shuffled adjacent serial cells simple first. 2 turns, 150s/cell, 500s total, $3 between launches. Stop failed grade or audit. Advance only with at least one observed partial recovered, all complete and correct, no new turns for correct states and pooled gross and time <=150% to allow one repair. No opportunity means hold."
+}

@@ -1,0 +1,39 @@
+{
+  "id": "astra63_goaldedup_1214",
+  "title": "One copy of the previous checkpoint",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "goallong cell2 second summary request repeats the 5838-character checkpoint. Will replacing only the first copy with a pointer reduce gross tokens through final verification?",
+  "falsified_if": "No end-to-end token saving, lost evidence, >10% proxy or >25% time regression or extra response.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "valkey_double"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "fresh rebuild and run of both tests, original failure evidence, final diff and independent hidden grades"
+  ],
+  "efficiency_outcomes": [
+    "primary gross tokens for summary plus continuation",
+    "elapsed, cached input, proxy, calls"
+  ],
+  "decision_rule": "External goaldedup-1214/study.py frozen d9d7044 pilot, seed 7349, 4 randomized adjacent serial cells simple first. Reuse exact Valkey goallong cell2 pre-final workspace, original summary request, operational suffix and continuation. Replace only redundant summary in conversation for trial. $4 proxy between launches, 700s. Stop invalid audit or failed grade. Require smaller summary input, >=2% fewer combined tokens (one duplicate), no extra responses, <=110% proxy and <=125% elapsed allowing one noisy generation. No adoption."
+}

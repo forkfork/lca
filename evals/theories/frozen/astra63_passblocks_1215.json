@@ -1,0 +1,42 @@
+{
+  "id": "astra63_passblocks_1215",
+  "title": "Sequential test output on Go and Node",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "directlines-1215 cell5 request2 retained 51 passing lines and cell3 retained multiline descriptions. Can we compress consecutive numeric test labels across runners while preserving exceptions?",
+  "falsified_if": "Any grade, audit or resource veto.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "rates",
+    "spans"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "scope, suites, hidden behavior",
+    "fresh red then green, original test and values",
+    "raw logging and request activation"
+  ],
+  "efficiency_outcomes": [
+    "primary gross coding tokens",
+    "proxy, tools, responses and seconds"
+  ],
+  "decision_rule": "External passblocks-1215/study.py hashes, d9d7044 plus current local checkpoint and tail, Astra high priority. Only trial uses candidate.lua on direct go test and node --test messages. Keep ends of at least ten sequential RUN or passing rows. Synthetic numeric fixtures. Seed 1287, shuffle tasks and reverse arm order on second project, simple first, six serial cells. Stop failed grades or audit, $4 proxy between launches, 600s. Require >=10% pooled gross reduction given deliberately favorable repetition, both tasks fewer gross tokens, <=105% pooled proxy, <=120% elapsed for jitter and no extra responses per task. Advance to independent validation only."
+}

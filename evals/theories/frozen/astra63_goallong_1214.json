@@ -1,0 +1,39 @@
+{
+  "id": "astra63_goallong_1214",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "title": "One Valkey goal across two forced compactions",
+  "hypothesis": "goalvk2 cells 2 and 3 completed the staged repair without compaction. Can both engines finish two fixes and reverify both after two forced compactions?",
+  "falsified_if": "Any lost scope, handoff, missing recheck, wrong artifact or false completion",
+  "source_ids": [],
+  "control_variant": "codex",
+  "scenarios": [
+    "simple_prompt",
+    "valkey_double"
+  ],
+  "variants": [
+    {
+      "id": "codex",
+      "engine": "codex_cli",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high"
+    },
+    {
+      "id": "lca",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "four-file scope and two hidden tests, two regressions passing fixed and failing original",
+    "three work turns, two compactions, final joint verification and diff"
+  ],
+  "efficiency_outcomes": [
+    "primary end-to-end verified completion with no human replies",
+    "all known usage including checkpoints, elapsed, proxy, responses and tools"
+  ],
+  "decision_rule": "External goallong-1214/study.py seed 7312, simple first, four randomized serial cells, $8 between launches, 600s per cell 1400s overall. Frozen goalvk2 LCA d9d7044 pilot forces compact between turns. Codex-cli 0.177.3 app-server native goal paused after first command in each of first two turns to permit thread/compact/start then resumed by status alone. Local full access, Valkey 8522802. Stop invalid protocol or missing task usage. Flag unmetered compaction separately. Preserve failed outcomes. Only advance if both verified across two compactions. Single matched staged screen, no adoption."
+}

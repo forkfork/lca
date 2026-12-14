@@ -1,0 +1,44 @@
+{
+  "id": "astra63_goalvalid_1214",
+  "title": "Validate concise update across repeated local handoffs",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "goalbrief cell3 saved 42.8% on the Valkey handoff. Does the concise update reduce elapsed through two successive updates and verified completion across changed requirements and check states?",
+  "falsified_if": "Any invalid activation, grade loss or registered time/cost veto",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "stale_rate",
+    "pending_route",
+    "changed_plan"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "preserve refactor and rerun stale check",
+    "resolve outstanding route failure, hidden cases",
+    "honor superseding release plan",
+    "scope, fresh checks, original evidence IDs"
+  ],
+  "efficiency_outcomes": [
+    "primary paired elapsed from checkpoint one through finish",
+    "usage, proxy, calls, tools and shared setup"
+  ],
+  "decision_rule": "External goalvalid-1214/study.py seed 7397 LCA d9d7044 base vs exact goalbrief template on update only, Astra high priority. Two shuffled serial blocks simple first, randomized adjacent order reversed on repeat, 16 cells, $10 proxy between cells, 1800s. Each coding pair shares one fresh first live checkpoint then generated updates 2 and 3 independently and real final tools. Stop invalid audit, missing usage, failed smoke or first coding pair. Require all grades and no stale claims, >=15% lower pooled elapsed (prior 42.8% screen), lower in both blocks, no task pooled >115% time, <=105% pooled gross and proxy and <=1 extra work response per pair. Require one-sided 95% upper paired log time ratio below 1.10 using three task means t df=2 to limit sensitivity to repeated fixtures. If all clear, adopt only the update prompt after tests, no inference on goals overall. Otherwise retain default. Staged short histories limit generalization."
+}

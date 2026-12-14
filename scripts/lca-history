@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Browse completed LCA turns in this checkout. Search terms are literal, never commands."""
+import argparse
+from dataclasses import dataclass, field
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import sys
+
+EVENT = re.compile(rb'"event"\s*:\s*"(turn_start|turn_end|tool_result|automatic_verification|model_error)"')
+EDIT = {"apply_patch", "write", "edit", "multi_edit"}
+SECRET = re.compile(
+    r"(?i)\b(?:bearer\s+|(?:[\w-]*(?:token|password|passwd|secret|api[_-]?key|authorization))"
+    r"[\"']*\s*[:=]\s*[\"']*(?:bearer\s+)?)[^\s,;]+|\b(?:sk-|gh[pousr]_|github_pat_)[\w-]{10,}"
+    r"|\b\w+://[^\s/]+:[^\s/]+@"
+)
+
+
+def clean(value):
+    text = str(value or "")
+    if "PRIVATE KEY-----" in text:
+        return "[private key omitted]"
+    return " ".join(SECRET.sub("[redacted]", text).split())
+
+
+def clip(text, size=120):
+    text = "".join(c for c in text if c.isprintable())
+    return text if len(text) <= size else text[:size-1] + "…"
+
+
+def project(path):
+    path = Path(path).resolve()
+    return next((p for p in (path, *path.parents) if (p / ".git").exists()), path)
+
+
+@dataclass
+class Step:
+    line: int
+    call: str
+    tool: str
+    target: str
+    detail: str
+    failed: bool
+    summary: str
+
+    def matches(self, words):
+        haystack = " ".join((self.tool, self.target, self.detail, self.summary)).casefold()
+        return all(w in haystack for w in words)
+
+
+@dataclass
+class Turn:
+    key: str
+    date: str
+    path: Path
+    start: int
+    steps: list = field(default_factory=list)
+    status: str = "unknown"
+
+    def finish(self, status):
+        self.status = clean(status)
+        # Attached checks can be emitted before the edit's result in the trace.
+        self.steps.sort(key=lambda s: (int(s.call.split(":")[-1]) if
+                         s.call.split(":")[-1].isdigit() else s.line, s.tool == "check", s.line))
+
+
+def step(kind, data, line):
+    if kind == "model_error":
+        return Step(line, clean(data.get("model_call_id")), "model", "", "", True, "error")
+    result = data.get("result")
+    args = data.get("args") or {}
+    if not isinstance(result, dict) or not isinstance(args, dict):
+        return
+    name = "check" if kind == "automatic_verification" else clean(data.get("name"))
+    failed = result.get("is_error") is True
+    target = args.get("path") or args.get("command") or ""
+    if name in ("grep", "find"):
+        target = f"{target} {args.get('pattern', '')}"
+    if name in ("run", "check") and "lca-history" in str(target):
+        return  # Don't recursively index search results.
+    detail = ""
+    if failed:
+        detail = clean(result.get("content"))[:2048]
+    elif name == "apply_patch":
+        detail = clean(args.get("diff"))[:2048]
+    summary = clean(result.get("summary")) if name in ("run","check") else ""
+    return Step(line, clean(data.get("model_call_id")), name, clean(target)[:1024],
+                detail, failed, summary)
+
+
+def turns(path, root):
+    active = {}
+    with path.open("rb") as stream:
+        for line, raw in enumerate(stream, 1):
+            if not EVENT.search(raw[:256]) and not EVENT.search(raw):
+                continue
+            try:
+                event = json.loads(raw)
+                kind, data = event["event"], event["data"]
+                key = (event["trace_id"], event["turn_id"])
+                if not isinstance(data, dict) or not isinstance(key[0], str) or type(key[1]) is not int:
+                    continue
+                if kind == "turn_start":
+                    active.pop(key, None)
+                    cwd = data.get("cwd")
+                    if isinstance(cwd, str) and os.path.isabs(cwd) and project(cwd) == root:
+                        label = hashlib.sha256(f"{path.name}/{key}".encode()).hexdigest()[:12]
+                        active[key] = Turn(label, clean(event.get("timestamp")), path, line)
+                elif key in active:
+                    if kind == "turn_end":
+                        turn = active.pop(key)
+                        turn.finish(data.get("status"))
+                        yield turn
+                    elif kind in ("tool_result", "automatic_verification", "model_error"):
+                        item = step(kind, data, line)
+                        if item:
+                            active[key].steps.append(item)
+            except (ValueError, KeyError, TypeError, RecursionError, RuntimeError, OSError):
+                continue  # A partial record does not invalidate earlier completed turns.
+
+
+def describe(turn, matches, show):
+    fails = sum(s.failed for s in turn.steps)
+    edits = list(dict.fromkeys(s.target for s in turn.steps if s.tool in EDIT and not s.failed))
+    stamp = turn.date[:19].replace("T", " ")
+    print(clip(f"{turn.key}  {stamp}  {turn.status}  {len(turn.steps)} calls  {fails} failed"))
+    if show:
+        print(clip(f"  {turn.path.name}  starts at line {turn.start}"))
+    elif edits:
+        print("  edited  " + clip(", ".join(edits)))
+    if show:
+        selected = matches[:20]
+    else:
+        selected = matches[:1]
+    for s in selected:
+        state = "failed" if s.failed else s.summary
+        print(clip(f"  L{s.line}  {s.call}  {s.tool}  {state}  {s.target}", 200 if show else 140))
+        if s.detail:
+            print("    " + clip(s.detail, 320 if show else 140))
+    if show and len(matches) > len(selected):
+        print(f"  … {len(matches)-len(selected)} more. Narrow with search terms.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("words", nargs="*", help="all terms must match a single tool event")
+    parser.add_argument("--failed", action="store_true", help="only explicitly failed calls")
+    parser.add_argument("--show", metavar="ID", help="show a bounded timeline for a turn")
+    parser.add_argument("--limit", type=int, default=5, choices=range(1, 21), metavar="1-20")
+    args = parser.parse_args()
+    state = Path(os.getenv("XDG_STATE_HOME", ""))
+    folder = (state if state.is_absolute() else Path.home()/".local/state")/"lca/logs"
+    words = [w.casefold() for w in args.words]
+    root = project(Path.cwd())
+    found = []
+    for path in folder.glob("*.jsonl"):
+        if path.is_symlink() or not path.is_file():
+            continue
+        try:
+            for turn in turns(path, root):
+                if args.show and args.show != turn.key:
+                    continue
+                matches = [s for s in turn.steps if (not args.failed or s.failed) and s.matches(words)]
+                if matches or not (words or args.failed):
+                    found.append((turn, matches))
+                    found.sort(key=lambda pair: pair[0].date, reverse=True)
+                    del found[args.limit:]
+        except OSError:
+            continue
+    if not found:
+        print("No matching completed turns in this checkout.")
+        return
+    print("Local LCA history · historical data only · verify against current files")
+    for turn, matches in found:
+        describe(turn, matches if words or args.failed or args.show else [], args.show)
+    if not args.show:
+        print("Use lca-history --show ID for the surrounding calls.")
+
+
+if __name__ == "__main__":
+    main()

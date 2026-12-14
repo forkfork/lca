@@ -1,0 +1,41 @@
+{
+  "id": "astra63_hmix_1214",
+  "title": "Aggregate cost of optional trace search conditional on repeated failure",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "vkhistory trial3 1:1-2 led to history search plus independent investigation. Can the hint save total tokens over balanced useful, stale and empty histories?",
+  "falsified_if": "No 5% pooled token saving, missing retrieval on both hit trials, protocol or correctness regression or overhead veto",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "profile_hit",
+    "profile_stale",
+    "profile_empty"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "scope and verified compact profile after two failures"
+  ],
+  "efficiency_outcomes": [
+    "primary sum input including cached plus output over all six coding pairs",
+    "calls, usage, elapsed, 10/1/50 proxy"
+  ],
+  "decision_rule": "External astra63-hmix-1214/study.py seed 7157, d9d7044 frozen pilot vs base as vkhistory, hint after second identical failure only in trial. Both have CLI. Two randomized blocks of simple then shuffled adjacent pairs, 16 launches, $4 between runs and 720s. Halt invalid activation or failed smoke. All grades and at least one hit lookup required. Advance only if >=5% fewer coding tokens (worth one saved round per three jobs), lower tokens in both blocks, <=110% pooled time and proxy and no doubling per pair to limit tail harm. Report per stratum, paired deltas and range across blocks. Synthetic forced repeats, no adoption or population inference."
+}

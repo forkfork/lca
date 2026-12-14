@@ -1,0 +1,67 @@
+--- a/lua/agent/core.lua
++++ b/lua/agent/core.lua
+@@ -48,0 +49 @@
++	recall = true,
+--- a/lua/agent/tool_registry.lua
++++ b/lua/agent/tool_registry.lua
+@@ -57,0 +58 @@
++	if tools.recall then names[#names+1] = "recall" end
+@@ -115,0 +117,18 @@
++
++-- One process per eval session. Only expose reviewed, in-memory entries.
++function registry.install_recall(note)
++    local records = {
++        m1 = "Valkey integration tests use the Tcl harness. Run a single file with ./runtest --single <path/to/test.tcl>.",
++        m2 = note,
++        m3 = "The unit test suite uses GoogleTest. A specific test can be selected with --gtest_filter after make -C src test-unit.",
++    }
++    tools.recall = {execute = function(args)
++        local body = records[args.id]
++        if not body then return {is_error=true, content="Unknown memory ID", summary="unknown ID"} end
++        return {is_error=false, content=body, summary="project observation "..args.id}
++    end}
++    native_tool_specs.recall = {
++        "Optional project history. If relevant, retrieve alongside initial source searches. m1 Tcl integration tests; m2 standalone SDS regression linking; m3 GoogleTest filters.",
++        object_schema({id={type="string",enum={"m1","m2","m3"}}},{"id"})
++    }
++end
+--- a/evals/driver.lua
++++ b/evals/driver.lua
+@@ -168 +168 @@
+-if note then session.system_prompt = full_system_prompt .. "\n\n" .. note end
++if note then registry.install_recall(note) end
+--- a/evals/selector.lua
++++ b/evals/selector.lua
+@@ -1,30 +0,0 @@
+-local intent = (function()
+--- Offline candidate. Only consider the previous turn for short continuations.
+-local function any(text,words)
+-    for word in words:gmatch("%S+") do
+-        if text:find("%f[%w]" .. word .. "%f[%W]") then return true end
+-    end
+-    return false
+-end
+-local function subject(t)
+-    return t:find("%f[%w]sds%w*") or t:find("substring") or t:find("binary string")
+-        or t:find("dynamic string") or (t:find("string") and any(t,"slice slicing trim trimming bytes"))
+-        or (any(t,"byte bytes") and any(t,"nul nuls null embedded"))
+-end
+-local function blocked(t)
+-    return any(t,"explain review read summarize summary documentation document docs comments formatting typo compare why who what stop instead frontend javascript cli ui parser protocol")
+-        or t:find("don't") or t:find("do not")
+-end
+-local function action(t)
+-    return any(t,"fix patch implement correct repair write test tests coverage cover exercise reproduce change make broken replace regression")
+-end
+-return function(question, previous)
+-    local q=question:lower()
+-    if blocked(q) then return false end
+-    if subject(q) then return not not action(q) end
+-    if not previous or #q>45 or not any(q,"ok yes yep ahead do it that try") then return false end
+-    local p=previous:lower()
+-    return not not (not blocked(p) and subject(p) and (action(q) or action(p)))
+-end
+-
+-end)()
+@@ -47 +16,0 @@
+-    if not intent(prompt) then return end

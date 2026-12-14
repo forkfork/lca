@@ -1,0 +1,44 @@
+{
+  "id": "astra63_goaltools_1214",
+  "title": "Selective updates based on accumulated tool output",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "goalbroad cells 8,9,16,17 show no benefit on long prose. Does limiting concise updates to at least 8192 tool bytes preserve ordinary paths and save time on fresh tool-heavy histories?",
+  "falsified_if": "Any grade loss, inactive treatment or time/resource veto.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "cancel",
+    "shipping",
+    "slice",
+    "window"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "unchanged source, fresh exact command and observed suite count",
+    "correct signoffs and counts",
+    "fresh Valkey build, run, original evidence and diff check"
+  ],
+  "efficiency_outcomes": [
+    "primary paired elapsed through final verification",
+    "usage, proxy, responses, tools, setup"
+  ],
+  "decision_rule": "External goaltools-1214/study.py seed 7501 LCA d9d7044 vs 8192-byte total user-role tool text threshold only on updates, Astra high priority. Two shuffled blocks simple first, randomized adjacent order reversed on repeat. 20 serial cells, $14 proxy between launches, 2400s. Shared first checkpoint per task pair. Fresh prefix-labels numbers2 two successive updates, feedback digest4, natural smart3 and vkhard trial4. Require offline parity for prose and low-tool histories. Stop invalid audit or failed smoke or first coding pair. Require all grades, exact short-path parity offline, >=15% lower pooled elapsed (one third of prior win), faster both blocks, no task pooled time >115%, <=105% pooled gross and proxy, <=1 extra work response per pair. Require one-sided 95% upper paired log ratio below 1.10 using four task means t df=3. If all gates pass adopt conditional updates only after tests. Otherwise keep current prompt. Archived histories and staged handoffs limit generality."
+}

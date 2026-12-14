@@ -1,0 +1,39 @@
+{
+  "id": "astra63_goalbrief_1214",
+  "title": "Concise checkpoint handoff",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "goaldedup cell2 still generated 2633 summary tokens. Can concise handoff instructions reduce time through final verification while retaining original evidence?",
+  "falsified_if": "Less than 15% elapsed saving, lost evidence, higher proxy, more work responses or gross tokens.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "valkey_double"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "fresh rebuild and run of both tests, original failure evidence, final diff and independent hidden grades"
+  ],
+  "efficiency_outcomes": [
+    "primary elapsed for summary plus continuation",
+    "elapsed, cached input, proxy, calls"
+  ],
+  "decision_rule": "External goalbrief-1214/study.py frozen d9d7044 pilot, seed 7381, 4 randomized adjacent serial cells simple first. Reuse exact Valkey goallong cell2 pre-final workspace, original summary request, operational suffix and continuation. Both inputs retain duplicate. Replace only update template for trial. $4 proxy between launches, 700s. Stop invalid audit or failed grade. Require >=15% lower combined elapsed to justify changing checkpoint format given timing noise, fewer summary output tokens, no extra responses, no higher proxy or gross tokens, preserved final checks and evidence. No adoption."
+}

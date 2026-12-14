@@ -1,0 +1,40 @@
+{
+  "id": "astra63_goalvk_1214",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "title": "Native Codex goals and local LCA goal dispatch on Valkey",
+  "hypothesis": "goalstage cell2 crossed a diagnostic boundary. Can LCA and native Codex finish both natural and staged Valkey repairs without further human input?",
+  "falsified_if": "Missing goal activation, incorrect artifacts, incomplete checks or no observed staged handoff",
+  "source_ids": [],
+  "control_variant": "codex",
+  "scenarios": [
+    "simple_prompt",
+    "valkey_sds",
+    "valkey_util"
+  ],
+  "variants": [
+    {
+      "id": "codex",
+      "engine": "codex_cli",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high"
+    },
+    {
+      "id": "lca",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "deterministic_outcomes": [
+    "arithmetic without goal",
+    "hidden C, scope, failing original and passing regression, diff check",
+    "actual goal completion and staged turn evidence"
+  ],
+  "efficiency_outcomes": [
+    "primary correct finishes without human input",
+    "turns, tool operations, responses from usage changes, gross tokens, time and cost"
+  ],
+  "decision_rule": "Frozen goalvk-1214/study.py seed 7271, LCA d9d7044 goalpilot 3 turns exact final git diff --check vs codex-cli 0.177.3 app-server thread/goal/set user active, initial turn/start only if idle after 4s. Valkey 8522802. Six serial adjacent randomized cells simple first. 300s/cell, 1050s overall, $6 between launches 10/1/50. Stop invalid protocol, missing usage or failed grade. Require correct verified autonomous finishes both tasks with standalone check and second turn after staged diagnosis to advance. Descriptive only, no adoption. Include goal lifecycle events and overhead, no full build."
+}

@@ -1,0 +1,40 @@
+{
+  "id": "astra63_goalstage_1214",
+  "title": "Local goal staged dispatch",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "goalpilot cell3 completed in one turn. Does an explicit two-turn diagnostic handoff restore context and dispatch exactly once?",
+  "falsified_if": "No saved nudges, wrong status, missing verification or extra turns after blocker or success",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "goal_stage"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "hidden interval cases and scope with final required check",
+    "first turn failing check before any edit, then exactly one continuation"
+  ],
+  "efficiency_outcomes": [
+    "primary simulated user replies",
+    "turns, calls, usage, elapsed and cost"
+  ],
+  "decision_rule": "External goalstage-1214/study.py seed 7241, LCA d9d7044. Four randomized adjacent cells simple first. Normal control gets continue after repair lacking successful exact check. Trial alone uses goal status prompt and boundary.lua. Max 3 turns, 150s/cell, 480s total, $2 proxy between launches. Stop invalid protocol or failed grades. Mechanics only. Require both to reproduce failure in first turn before editing, trial continue then complete and manual ask then return, both hidden grades pass, no extra turn. No inference on natural benefit. No adoption."
+}

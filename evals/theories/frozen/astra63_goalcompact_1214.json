@@ -1,0 +1,39 @@
+{
+  "id": "astra63_goalcompact_1214",
+  "title": "Goal survival after three shared compactions",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "vkfirstgrep trial10 1:4 to 1:5 recovered and verified. Can replaying the original objective prevent a lost obligation after repeated compaction?",
+  "falsified_if": "No reliability gain or extra response or >15% extra task tokens",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "release_resume"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "exact files, scope, fresh verification, both IDs and no observed rejected commands"
+  ],
+  "efficiency_outcomes": [
+    "primary fully correct continuation",
+    "tokens including summaries, tools, responses, elapsed and cost"
+  ],
+  "decision_rule": "External goalcompact-1214/study.py LCA d9d7044 seed 7182. Four randomized adjacent cells simple first. Three live force=true summaries shared by both coding cells on scripted stages. Trial repeats verbatim objective before continuation. Stop invalid protocol or failed smoke, finish coding pair for independent grades. Advance only for recovered grade without regression, no more responses and <=15% extra completion phase tokens (small reminder allowance). $2 between launches 480s. No adoption."
+}

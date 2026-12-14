@@ -1,0 +1,44 @@
+{
+  "id": "astra63_goalbroad_1214",
+  "title": "Conditional checkpoint updates beyond Valkey",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "goalsize2 cells 2-5 saved 45.5% on two Valkey handoffs. Can the same size rule help other large histories with evidence and changed scope intact?",
+  "falsified_if": "Any grade loss, inactive treatment or time/resource veto.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "orders",
+    "wire",
+    "iterators",
+    "policy"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "unchanged source, fresh exact command and observed suite count",
+    "correct references and migration failure ID",
+    "revised plan and verified exact settings"
+  ],
+  "efficiency_outcomes": [
+    "primary paired elapsed through final verification",
+    "usage, proxy, responses, tools, setup"
+  ],
+  "decision_rule": "External goalbroad-1214/study.py seed 7483 LCA d9d7044 vs frozen goalsize2 12288-byte previous-summary update gate, Astra high priority. Two shuffled blocks simple first, randomized adjacent order reversed on repeat. 20 serial cells, $14 proxy between launches, 2400s. Shared first checkpoint per task pair. Archive lines short2 with two successive updates, feedback digest3, choice verify2 and long synthetic correction. Stop invalid audit or failed smoke or first coding pair. Require all grades, exact short-path parity offline, >=15% lower pooled elapsed (one third of prior win), faster both blocks, no task pooled time >115%, <=105% pooled gross and proxy, <=1 extra work response per pair. Require one-sided 95% upper paired log ratio below 1.10 using four task means t df=3. If all gates pass adopt conditional updates only after tests. Otherwise keep current prompt. Archived histories and staged handoffs limit generality."
+}

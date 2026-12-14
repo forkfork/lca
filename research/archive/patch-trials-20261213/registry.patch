@@ -1,0 +1,11 @@
+--- a/lua/agent/tool_registry.lua
++++ b/lua/agent/tool_registry.lua
+@@ -18,0 +19 @@
++    experiment = dofile(assert(os.getenv("TRIAL_ROOT")) .. "/evals/patch_trials.lua")(os.getenv("TRIAL_ROOT")),
+@@ -54 +55 @@
+-	local names = { "ls", "read", "find", "grep", "apply_patch", "write", "run", "job_start", "job_status", "job_output", "job_stop", "job_wait", "update_plan" }
++	local names = { "experiment", "ls", "read", "find", "grep", "apply_patch", "write", "run", "job_start", "job_status", "job_output", "job_stop", "job_wait", "update_plan" }
+@@ -76,0 +78,3 @@
++    experiment = { "Test two alternative edits to subject.py before deciding what to change. Provide a and b as apply_patch update diffs with @@ hunks, each against current subject.py. Runs python3 -B probe.py concurrently on baseline, A and B in separate temporary copies. Returns all outputs. Does not apply changes to the checkout.", object_schema({
++        a = {type="string"}, b = {type="string"}
++    }, {"a","b"}) },

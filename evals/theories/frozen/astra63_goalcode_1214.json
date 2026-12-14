@@ -1,0 +1,40 @@
+{
+  "id": "astra63_goalcode_1214",
+  "title": "New implementation after tool-heavy handoffs",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "goaltools-1214/cell17 response3 spent 3385 output tokens on a summary. Can the archived concise update save time while preserving deferred feature contracts?",
+  "falsified_if": "Any grade loss, inactive treatment or resource veto.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "shipping",
+    "cancel"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "scope, hidden behavior, unchanged suites, patch and exact verification, count"
+  ],
+  "efficiency_outcomes": [
+    "primary elapsed update through implementation and verification",
+    "update output, gross, proxy, responses and tools"
+  ],
+  "decision_rule": "External goalcode-1214/study.py hashes, seed 7552, d9d7044 frozen pilot, Astra high priority. Shared first summary per pair, then only trial uses archived 8192 tool byte update prompt. Deferred quote and cancelled totals added to shipping and cancel histories before first checkpoint. Six serial randomized adjacent cells simple first, $6 proxy between launches, 900s. Stop on failed grade or audit. Advance to independent validation only for all passes, fewer pooled update output tokens, >=15% pooled coding elapsed savings to clear timing noise, neither task >20% slower, pooled gross and proxy <=110% and <=2 extra responses per task to bound recovery work. No adoption."
+}

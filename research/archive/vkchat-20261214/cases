@@ -1,0 +1,56 @@
+1|fix sdstrim and cover it please
+1|Can you add some coverage for sdssubstr?
+1|sdsmapchars is broken for embedded zeroes, please patch
+1|implement a regression test for sdsrange
+1|fix the string trimming bug
+1|Valkey loses binary data when trimming strings, can you fix it?
+1|something's broken with null bytes in strings, sort it out please
+1|can you test binary string handling?
+1|write tests for slicing past the end of a string
+1|getting stale bytes when slicing strings, fix this
+1|please make byte replacement work past embedded NULs
+1|patch the substring function for a start after the last character
+1|could we get regression coverage for the dynamic string library
+1|exercise empty strings in the trim routine
+1|hey can u fix binary strings eating the last byte
+1|fix the standalone link failure in src/sds.c
+1|ok fix it|The culprit is sdstrim
+1|go ahead|I can patch the binary string slice
+1|yep add tests|The fault is in sdsrange
+1|yes please|Should I fix the substring edge case?
+1|ship the fix|The string trimming code drops a byte
+1|can we cover that?|I traced it to sdsmapchars
+1|do it|I can fix sdssubstr
+1|ok lets try|I can reproduce the failing binary string case
+0|Explain sdstrim in plain English
+0|review sdssubstr for readability
+0|please document sdsmapchars
+0|write comments in src/sds.c
+0|fix the typo in the sdstrim docs
+0|can you explain why binary strings break?
+0|what tests cover sdsrange?
+0|review our string trimming tests
+0|show how to fix sdstrim without editing anything
+0|can you summarize our last SDS regression test?
+0|what did we do yesterday?
+0|fix memtoull and add tests
+0|add a regression for integer parsing
+0|fix the network connection timeout
+0|replace null bytes in the README
+0|please fix the string in the login UI
+0|fix tests for the HTTP response parser
+0|can we change how trimming works in the CLI only
+0|ok explain that|sdstrim loses data
+0|actually fix the parser instead|We were debugging sdsmapchars
+0|go ahead|I can document sdssubstr
+0|ok fix it|memtoull overflows
+0|stop there|I found a defect in sdstrim
+0|yes|Want me to explain how binary strings work?
+0|what about performance?|We just fixed sdssubstr
+0|ok do it|I can review the sdsrange tests
+0|don't fix sdstrim, just tell me why
+0|fix formatting in src/sds.c
+0|can you find who wrote sdsrange?
+0|add tests for the Redis protocol string parser
+0|please fix the string trimming bug in our JavaScript frontend
+0|compare sdstrim with Python strip

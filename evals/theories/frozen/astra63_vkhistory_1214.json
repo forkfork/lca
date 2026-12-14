@@ -1,0 +1,39 @@
+{
+  "id": "astra63_vkhistory_1214",
+  "title": "On-demand trace search after repeated command failures",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "vkfirstgrep trial10 calls 1:4 and 1:5 have related linker failures and a later successful check. Can the pilot find a prior fix for a non-C repeated command without upfront context?",
+  "falsified_if": "No retrieval after trigger, pretrigger exposure, invalid protocol, grades or overhead failure",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "codec_history"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "two confirmed failures across rounds, scope, exact restored setting and successful verification"
+  ],
+  "efficiency_outcomes": [
+    "primary successful use of matching prior trace after repeat",
+    "turns, tool calls, tokens, time and proxy"
+  ],
+  "decision_rule": "External astra63-vkhistory-1214/study.py seed 7029. LCA d9d7044, four randomized serial cells simple first, scripted historical session using actual tools restored before both coding cells. Stock and pilot both can run lca-history but only pilot gets a discovery hint after two identical failures. $2 proxy 10/1/50 between launches, 450s, stop grade or protocol failure. Require hint after second failure only, matching search result and correct final fix, all grades, <=1 extra coding response and <=125% cost and time to bound extra lookup. No adoption. Offline replay checks retrieval of recorded Valkey failure and subsequent test edit."
+}
