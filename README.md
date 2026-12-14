@@ -124,6 +124,11 @@ patch in a batch. The [execution loop](lua/agent/core.lua) runs the check
 after the edit succeeds and sends both outcomes back together. The model
 still gets to decide what to do with a failure.
 
+For long commands, [run](lua/agent/tools/run.lua) keeps the opening
+diagnostics and roughly the last 4,000 bytes within a 20,000-byte limit.
+It marks the omitted middle so the model can see the final test count or
+error and tell when it needs a narrower check.
+
 ```text
 # Model response 3
 apply_patch(create="regression.c", content=test, check=compile_and_run)

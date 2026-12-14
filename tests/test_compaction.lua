@@ -167,6 +167,31 @@ run_test("coalescing never discards native call or output transactions", functio
 	assert_eq(found_output, true)
 end)
 
+run_test("only tool-heavy updates use a concise handoff", function()
+	local function prompt(extra, previous)
+		local messages = {
+			{ role = "user", text = string.rep("p", 16384) },
+			{ role = "assistant", text = string.rep("a", 16384) },
+			{ role = "user", tool_name = "read", text = string.rep("x", 4096) },
+			{ role = "user", tool_name = "run", text = string.rep("y", extra) },
+		}
+		return compaction._build_summary_prompt(messages, previous, {})
+	end
+	local first = prompt(4096, nil)
+	local small = prompt(4095, "previous result")
+	local large = prompt(4096, "previous result")
+	assert_contains(first, "Create a structured context checkpoint")
+	assert_contains(small, "Update the existing structured summary")
+	assert_contains(large, "Aim for 350 words")
+	assert_contains(large, "Prefer completeness over the word target")
+	for _, text in ipairs({ small, large }) do
+		assert_contains(text, "<previous-summary>\nprevious result\n</previous-summary>")
+		assert_contains(text, "Preserve unfinished obligations")
+		assert_contains(text, "historical evidence")
+		assert_contains(text, "user non-goals")
+	end
+end)
+
 run_test("summary prompt includes recent turn ast evidence", function()
 	local prompt = compaction._build_summary_prompt(
 		{

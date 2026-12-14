@@ -9,7 +9,14 @@ local function truncate_output(output)
 	if #output <= MAX_OUTPUT then
 		return output, false
 	end
-	return output:sub(1, MAX_OUTPUT) .. "\n[truncated at " .. MAX_OUTPUT .. " bytes]", true
+	-- Keep early diagnostics and the final verdict. Expand the omitted span
+	-- to whole UTF-8 characters so both fragments still fit with the marker.
+	local marker = "\n[middle truncated]\n"
+	local tail_bytes = 4000
+	local head_bytes = MAX_OUTPUT - tail_bytes - #marker
+	local first = utf8.offset(output, 0, head_bytes + 1)
+	local _, last = utf8.offset(output, 0, #output - tail_bytes)
+	return output:sub(1, first - 1) .. marker .. output:sub(last + 1), true
 end
 
 local function is_curl_command(command)

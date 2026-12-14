@@ -79,9 +79,31 @@ test("run accepts a plain fake and keeps formatting and guards", function()
 	local context = { cwd = "/remote", executor = fake, progress = progress, cancelled = cancelled }
 	local result = run_tool.execute({ command = "pretend", timeout = 321 }, context)
 	assert(result.is_error and result.summary == "exit 3, truncated")
-	assert(result.content == string.rep("x", 20000) .. "\n[truncated at 20000 bytes]")
+	assert(#result.content == 20000 and result.content:find("[middle truncated]", 1, true))
 	assert(run_tool.execute({ command = "git add -A" }, context).summary == "blocked git command")
 	assert(calls == 1)
+end)
+
+test("run keeps final test counts and errors within its byte budget", function()
+	local function execute(output, code)
+		local fake = { run = function() return { output = output, code = code } end }
+		return run_tool.execute({ command = "pytest" }, { executor = fake })
+	end
+	local exact = string.rep(".", 20000)
+	assert(execute(exact, 0).content == exact)
+	for code, last in pairs({ [0] = "18060 passed in 4.46s", [1] = "FAILED tests/test_version.py" }) do
+		local output = "test session starts\n" .. exact .. "\n" .. last
+		local result = execute(output, code)
+		assert(result.is_error == (code ~= 0))
+		assert(result.summary == "exit " .. code .. ", truncated")
+		assert(#result.content <= 20000 and result.content:match("^test session starts\n"))
+		assert(result.content:sub(-#last) == last)
+		local message = require("agent.tool_protocol").tool_result_message("run", result)
+		assert(message:find(last .. "\n</tool_result>", 1, true))
+	end
+	local unicode = execute("a" .. string.rep("🌊", 6000) .. "z", 0).content
+	assert(#unicode <= 20000 and utf8.len(unicode))
+	assert(unicode:sub(1, 1) == "a" and unicode:sub(-1) == "z")
 end)
 
 test("fake execution preserves cancellation and launch error formatting", function()

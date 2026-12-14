@@ -86,6 +86,28 @@ Use this EXACT format:
 
 Keep each section concise. Preserve exact file paths, function names, and error messages.]]
 
+local CONCISE_UPDATE_PROMPT = [[Write a concise, self-contained handoff for the next agent.
+Aim for 350 words.
+Use headings Goal, Constraints, Progress, Decisions, Next steps and Evidence.
+Merge the previous summary with new events.
+Keep the current objective, scope, prohibitions, precise paths, phase, blockers, remaining work and required verification.
+Preserve concrete before/after observations, counts, command outcomes and evidence references needed to answer the user.
+Include reproducible commands once.
+Omit repeated logs, code listings, superseded plans and disposable paths unless still needed.
+Prefer completeness over the word target.]]
+
+-- Large user messages and prior checkpoints alone should not change the format.
+local function update_prompt(messages)
+	local tool_bytes = 0
+	for _, message in ipairs(messages) do
+		if message.role == "user" and message.tool_name then
+			tool_bytes = tool_bytes + #(message.text or "")
+			if tool_bytes >= 8 * 1024 then return CONCISE_UPDATE_PROMPT end
+		end
+	end
+	return UPDATE_SUMMARIZATION_PROMPT
+end
+
 local serialize_messages
 
 local function recent_turn_ast_block(session)
@@ -112,7 +134,7 @@ local function build_summary_prompt(messages_to_summarize, previous_summary, ses
 	end
 	if previous_summary then
 		prompt_text = prompt_text .. "<previous-summary>\n" .. previous_summary .. "\n</previous-summary>\n\n"
-		prompt_text = prompt_text .. UPDATE_SUMMARIZATION_PROMPT
+		prompt_text = prompt_text .. update_prompt(messages_to_summarize)
 	else
 		prompt_text = prompt_text .. SUMMARIZATION_PROMPT
 	end
