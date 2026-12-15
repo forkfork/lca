@@ -184,6 +184,18 @@ test("river separates per-response cache hits from unknown usage and resets each
 	assert_eq(lines:find("model #", 1, true), nil)
 end)
 
+test("work updates use a single local timestamp and a hanging indent", function()
+	local app = tui.App.new({ backend = fake_backend({ width = 40 }) })
+	local lines
+	function app:commit_lines(rows) lines = rows end
+	app:commit_work_update_text("Eight pieces selected. One broken slur.\nChecking the score.", "test")
+	assert(lines[1]:match("^  %d%d:%d%d:%d%d   Eight pieces selected%. One$"))
+	assert_eq(lines[2], "             broken slur.")
+	assert_eq(lines[3], "             Checking the score.")
+	assert_eq(lines[4], "")
+	assert_eq(#lines, 4)
+end)
+
 test("public work updates enter live scrollback without hidden protocol or duplicate finals", function()
 	local backend = fake_backend({ width = 100, height = 32 })
 	local app = tui.App.new({ backend = backend })

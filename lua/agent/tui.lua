@@ -2218,8 +2218,9 @@ function App:commit_user(text)
 end
 
 local TRANSCRIPT_STYLES = {
-	gutter = rgb(72, 151, 153, { "dim" }),
 	label = rgb(190, 142, 231, { "bold" }),
+	time = rgb(165, 156, 184, { "dim" }),
+	gutter = rgb(72, 151, 153, { "dim" }),
 	heading = rgb(238, 190, 91, { "bold" }),
 	body = rgb(211, 208, 216),
 	strong = rgb(246, 238, 250, { "bold" }),
@@ -2540,7 +2541,24 @@ function App:commit_work_update_text(raw, source)
 		core.debug_log("[tui-update] skipped source=%s reason=no_public_text raw_bytes=%d", source, #(raw or ""))
 		return false
 	end
-	self:commit_assistant(text)
+	local width = self:_size()
+	local color = self.backend:supports_color()
+	local margin = width >= 40 and 13 or width >= 20 and 9 or 0
+	local prefix = ""
+	if margin > 0 then
+		local stamp = transcript_paint(os.date("%H:%M:%S"), TRANSCRIPT_STYLES.time, color)
+		prefix = margin == 13 and ("  " .. stamp .. "   ") or (stamp .. " ")
+	end
+	local lines, indent = {}, string.rep(" ", margin)
+	local body = response_text(text, 12000):gsub("^%s+", ""):gsub("%s+$", "")
+	for line in (body .. "\n"):gmatch("(.-)\n") do
+		for _, piece in ipairs(wrap_transcript_text(line, width - margin)) do
+			lines[#lines + 1] = prefix .. transcript_inline(piece, color)
+			prefix = indent
+		end
+	end
+	lines[#lines + 1] = ""
+	self:commit_lines(lines)
 	core.debug_log("[tui-update] displayed source=%s bytes=%d", source, #text)
 	return true
 end
