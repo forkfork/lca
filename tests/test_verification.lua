@@ -16,6 +16,28 @@ for _, raw in ipairs({listing, failure, "arbitrary\ntext", "Ran 21 tests in 0.02
 	assert(verify.output({summary="exit 0", content=raw}) == raw)
 end
 assert(verify.output({summary="exit 1, truncated", content=text}) == text)
+-- Generalized folding: cargo test, pytest, go test (preserving all diagnostics & logs)
+do
+	local cargo_ok = ""
+	for i = 1, 12 do cargo_ok = cargo_ok .. string.format("test mod::case_%d ... ok\n", i) end
+	local cargo_fail = "test mod::broken ... FAILED\n\nfailures:\n---- mod::broken stdout ----\nassert failed\n\ntest result: FAILED. 12 passed; 1 failed; 0 ignored\n"
+	local cargo_folded = verify.output({summary="exit 1", content="\nrunning 13 tests\n" .. cargo_ok .. cargo_fail})
+	assert(cargo_folded == "[cargo test: 12 passing cases omitted]\n\nrunning 13 tests\n" .. cargo_fail)
+
+	local pytest_head = "============================= test session starts ==============================\n"
+	local pytest_ok = ""
+	for i = 1, 12 do pytest_ok = pytest_ok .. string.format("tests/test_a.py::test_%d PASSED [ %2d%%]\n", i, i * 7) end
+	local pytest_fail = "tests/test_a.py::test_bad FAILED [100%]\n=== FAILURES ===\nassert 1 == 2\n1 failed, 12 passed in 0.10s\n"
+	local pytest_folded = verify.output({summary="exit 1", content=pytest_head .. pytest_ok .. pytest_fail})
+	assert(pytest_folded == "[pytest: 12 passing cases omitted]\n" .. pytest_head .. pytest_fail)
+
+	local go_ok = ""
+	for i = 1, 12 do go_ok = go_ok .. string.format("=== RUN   TestCase%d\n--- PASS: TestCase%d (0.00s)\n", i, i) end
+	local go_logged = "=== RUN   TestWithLog\n    a_test.go:10: diagnostic note\n--- PASS: TestWithLog (0.00s)\n"
+	local go_fail = "=== RUN   TestBad\n    a_test.go:20: fail\n--- FAIL: TestBad (0.00s)\nFAIL\n"
+	local go_folded = verify.output({summary="exit 1", content=go_ok .. go_logged .. go_fail})
+	assert(go_folded == "[go test: 12 passing cases omitted]\n" .. go_logged .. go_fail)
+end
 assert(not pcall(verify.prompt, "task", "  "))
 assert(verify.prompt("ordinary", nil) == "ordinary")
 

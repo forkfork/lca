@@ -2,6 +2,7 @@ local providers = require("agent.providers")
 local context_limits = require("agent.context_limits")
 local protocol = require("agent.tool_protocol")
 local operational_state = require("agent.operational_state")
+local json = require("agent.util.json")
 
 local compaction = {}
 
@@ -165,6 +166,13 @@ local function attr(text, name)
 	return tostring(text or ""):match(name .. '="([^"]*)"')
 end
 
+local function tool_meta_field(message, name)
+	if type(message) == "table" and type(message.tool_meta) == "table" and message.tool_meta[name] ~= nil then
+		return tostring(message.tool_meta[name])
+	end
+	return attr(type(message) == "table" and message.text or "", name)
+end
+
 local function line_count(text)
 	local count = 0
 	for _ in tostring(text or ""):gmatch("\n") do
@@ -222,19 +230,38 @@ local function file_ops_from_message(message, ops)
 	if not message then return end
 	local text = message.text or ""
 	if message.role == "assistant" then
-		for _, call in ipairs(protocol.extract_all_tool_calls(text)) do
-			local args = call.args or {}
-			local path = args.path and tostring(args.path) or nil
-			if path and path ~= "" then
-				if call.name == "read" then
-					ops.read[path] = true
-				elseif call.name == "apply_patch" or call.name == "edit" or call.name == "multi_edit" or call.name == "write" then
-					ops.modified[path] = true
+		local had_native_calls = false
+		if type(message.provider_items) == "table" then
+			for _, item in ipairs(message.provider_items) do
+				if type(item) == "table" and item.type == "function_call" and type(item.name) == "string" then
+					had_native_calls = true
+					local ok, args = pcall(json.decode, tostring(item.arguments or "{}"))
+					local path = ok and type(args) == "table" and args.path and tostring(args.path) or nil
+					if path and path ~= "" then
+						if item.name == "read" then
+							ops.read[path] = true
+						elseif item.name == "apply_patch" or item.name == "edit" or item.name == "multi_edit" or item.name == "write" then
+							ops.modified[path] = true
+						end
+					end
+				end
+			end
+		end
+		if not had_native_calls then
+			for _, call in ipairs(protocol.extract_all_tool_calls(text)) do
+				local args = call.args or {}
+				local path = args.path and tostring(args.path) or nil
+				if path and path ~= "" then
+					if call.name == "read" then
+						ops.read[path] = true
+					elseif call.name == "apply_patch" or call.name == "edit" or call.name == "multi_edit" or call.name == "write" then
+						ops.modified[path] = true
+					end
 				end
 			end
 		end
 	elseif message.tool_name then
-		local path = attr(text, "path")
+		local path = tool_meta_field(message, "path")
 		if path and path ~= "" then
 			if message.tool_name == "read" then
 				ops.read[path] = true
@@ -304,9 +331,9 @@ end
 local function summarize_tool_result(message)
 	local text = message.text or ""
 	local tool_name = message.tool_name or attr(text, "name") or "tool"
-	local status = attr(text, "status") or "ok"
-	local path = attr(text, "path")
-	local command = attr(text, "command")
+	local status = tool_meta_field(message, "status") or "ok"
+	local path = tool_meta_field(message, "path")
+	local command = tool_meta_field(message, "command")
 	local header = '<tool_result name="' .. tostring(tool_name) .. '" status="' .. tostring(status) .. '"'
 	if path then
 		header = header .. ' path="' .. path .. '"'
@@ -350,7 +377,7 @@ function compaction.slim_history(session, opts)
 	for i = #messages, 1, -1 do
 		local message = messages[i]
 		if message and message.tool_name == "read" then
-			local path = attr(message.text, "path")
+			local path = tool_meta_field(message, "path")
 			if path then
 				local count = reads_seen_by_path[path] or 0
 				if count < keep_reads_per_path then
@@ -368,7 +395,7 @@ function compaction.slim_history(session, opts)
 		if replacement and #replacement < #(message.text or "") then
 			local original_bytes = #(message.text or "")
 			local label = message.tool_name and ("tool:" .. tostring(message.tool_name)) or tostring(message.role or "message")
-			local path = attr(message.text, "path")
+			local path = tool_meta_field(message, "path")
 			message.text = replacement
 			message.slimmed = true
 			message.slimmed_from_bytes = original_bytes
@@ -516,6 +543,14 @@ function compaction.should_compact(messages)
 	return context_limits.should_compact(tokens)
 end
 
+local function is_human_user_message(message)
+	return type(message) == "table"
+		and message.role == "user"
+		and not message.tool_name
+		and not message.operational_snapshot
+		and not message.harness_notice
+end
+
 function compaction.find_cut_point(messages, keep_recent_tokens)
 	local accumulated = 0
 	local cut_index = 1
@@ -529,9 +564,9 @@ function compaction.find_cut_point(messages, keep_recent_tokens)
 		end
 	end
 
-	-- Snap to a user message boundary (don't cut mid-turn)
+	-- Snap to a human user message boundary (don't cut mid-turn or at harness notices)
 	for j = cut_index, #messages do
-		if messages[j].role == "user" and not messages[j].tool_name then
+		if is_human_user_message(messages[j]) then
 			return j
 		end
 	end
@@ -599,7 +634,7 @@ function compaction.compact(session, opts)
 	if opts.preserve_active_turn then
 		for i = #session.messages, 1, -1 do
 			local message = session.messages[i]
-			if message.role == "user" and not message.tool_name and not message.operational_snapshot then
+			if is_human_user_message(message) then
 				cut_index = math.min(cut_index, i)
 				break
 			end

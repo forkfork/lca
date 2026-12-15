@@ -245,6 +245,66 @@ run_test("active-turn compaction keeps the complete current tool exchange", func
 	assert_eq(session.last_usage, nil, "compaction must invalidate usage tied to old message indices")
 end)
 
+run_test("active-turn compaction ignores harness notices when locating the human turn", function()
+	local original_generate = compaction.generate_summary
+	compaction.generate_summary = function()
+		return "## Goal\nold turn summary"
+	end
+	local session = {
+		messages = {
+			{ role = "user", text = "old request" },
+			{ role = "assistant", text = "old response" },
+			{ role = "user", text = "real human prompt: preserve this constraint" },
+			{ role = "assistant", text = '<tool_call name="read">\n{"path":"a.lua"}\n</tool_call>' },
+			{ role = "user", tool_name = "read", text = '<tool_result name="read" status="ok" path="a.lua">body</tool_result>' },
+			{ role = "user", harness_notice = true, text = "Read-only batch cap reached: deferred 2 calls." },
+			{ role = "assistant", text = '<tool_call name="read">\n{"path":"b.lua"}\n</tool_call>' },
+			{ role = "user", tool_name = "read", text = '<tool_result name="read" status="ok" path="b.lua">body2</tool_result>' },
+		},
+		estimated_session_tokens = function(self)
+			return compaction.estimate_total(self.messages)
+		end,
+	}
+
+	local ok, compacted, removed = pcall(function()
+		return compaction.compact(session, {
+			bypass_threshold = true,
+			keep_recent_tokens = 1,
+			preserve_active_turn = true,
+		})
+	end)
+	compaction.generate_summary = original_generate
+	if not ok then error(compacted) end
+	assert_eq(compacted, true)
+	assert_eq(removed, 2)
+	assert_eq(session.messages[3].text, "real human prompt: preserve this constraint")
+	assert_eq(session.messages[6].harness_notice, true)
+end)
+
+run_test("file operations and slimming read structured tool_meta and provider_items without XML", function()
+	local details = compaction.file_operations({
+		{
+			role = "assistant",
+			text = "",
+			provider_items = {
+				{ type = "function_call", call_id = "c1", name = "read", arguments = '{"path":"src/a.lua"}' },
+				{ type = "function_call", call_id = "c2", name = "apply_patch", arguments = '{"path":"src/b.lua","type":"update_file"}' },
+			},
+		},
+		{
+			role = "user",
+			tool_name = "read",
+			tool_meta = { path = "src/c.lua", status = "ok" },
+			text = "plain body without xml attributes",
+		},
+	})
+	assert_eq(#details.read_files, 2)
+	assert_eq(details.read_files[1], "src/a.lua")
+	assert_eq(details.read_files[2], "src/c.lua")
+	assert_eq(#details.modified_files, 1)
+	assert_eq(details.modified_files[1], "src/b.lua")
+end)
+
 io.write("\n" .. dim("─────────────────────────────────────") .. "\n")
 io.write(string.format("  %s passed, %s failed\n\n",
 	green(tostring(passed)), failed > 0 and red(tostring(failed)) or tostring(failed)))

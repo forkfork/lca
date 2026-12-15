@@ -16,13 +16,32 @@ local core = {}
 local MAX_TOOL_STEPS = 40
 local MAX_BATCH_SIZE = 10
 local MAX_READ_ONLY_BATCH_SIZE = 7
-local SLIM_CONTEXT_TOKENS = 60000
 local NORMAL_TOOL_RESERVE = 12
 local NORMAL_FAILURE_RECOVERY_STEPS = 12
 
+local function is_human_user_message(message)
+	return type(message) == "table"
+		and message.role == "user"
+		and not message.tool_name
+		and not message.operational_snapshot
+		and not message.harness_notice
+end
+
+local function add_harness_notice(session, text)
+	if type(session.add_harness_notice) == "function" then
+		session:add_harness_notice(text)
+	else
+		session.messages[#session.messages + 1] = {
+			role = "user",
+			text = text,
+			harness_notice = true,
+		}
+	end
+end
+
 local function last_user_text(session)
 	for i = #session.messages, 1, -1 do
-		if session.messages[i].role == "user" and not session.messages[i].tool_name then
+		if is_human_user_message(session.messages[i]) then
 			return session.messages[i].text or ""
 		end
 	end
@@ -315,7 +334,8 @@ local function recent_read_keys(session)
 	for i = #session.messages, 1, -1 do
 		local message = session.messages[i]
 		if message and message.tool_name then
-			local path = attr(message.text, "path")
+			local meta = type(message.tool_meta) == "table" and message.tool_meta or nil
+			local path = (meta and meta.path) or attr(message.text, "path")
 			local resolved = path and path_util.resolve(path, session.cwd or ".")
 			if resolved and FILE_MUTATION_TOOLS[message.tool_name] then
 				modified[resolved] = true
@@ -325,12 +345,14 @@ local function recent_read_keys(session)
 				and not modified[resolved]
 				and not tostring(message.text or ""):find("Read skipped;", 1, true)
 				and not tostring(message.text or ""):find("Duplicate read skipped;", 1, true) then
-				local key = read_key(resolved, attr(message.text, "offset"), attr(message.text, "limit"))
+				local offset = (meta and meta.offset) or attr(message.text, "offset")
+				local limit = (meta and meta.limit) or attr(message.text, "limit")
+				local key = read_key(resolved, offset, limit)
 				if key and not keys[key] then
 					keys[key] = {
 						path = path,
-						offset = attr(message.text, "offset"),
-						limit = attr(message.text, "limit"),
+						offset = offset,
+						limit = limit,
 						message_index = i,
 					}
 				end
@@ -494,46 +516,16 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 			tokens = session:estimated_model_input_tokens_usage_aware()
 		end
 
-		local hard_limit = tonumber(session.context_hard_limit)
-			or context_limits.max_input_tokens(session.model)
-		if hard_limit and hard_limit > 0 and tokens >= hard_limit then
-			local text = string.format(
-				"Stopped before exceeding the context limit (%d estimated tokens >= %d). Context could not be reduced below the limit without splitting the active turn.",
-				tokens,
-				hard_limit
-			)
-			log("[context] hard limit stopped model call step=%d tokens=%d limit=%d", step, tokens, hard_limit)
-			return false, text
-		end
-		return true
-	end
-
-	local step = 0
-	while step < max_tool_steps do
-		step = step + 1
-		if control.before_step then control.before_step(session) end
-		-- Check for cancellation
-		if is_cancelled() then
-			log_separator("CANCELLED BY USER")
-			return {
-				text = "",
-				events = events,
-				_response_meta = last_response_meta,
-			}
-		end
-
-		if step > 1 and on_thinking then
-			on_thinking({
-				step = step,
-				messages = #session.messages,
-				tools = last_batch_tool_executions,
-				total_tools = total_tool_executions,
+		-- Only slim/coalesce in place at a compaction boundary when history could
+		-- not be summarized below threshold. Keeping the prefix append-only below
+		-- threshold preserves provider prompt caching across turns.
+		if enabled and threshold > 0 and tokens >= threshold then
+			local target_tokens = math.max(1000, math.floor(threshold * 0.65))
+			local slimmed, changed, bytes_removed, slim_details = compaction.slim_history(session, {
+				target_session_tokens = target_tokens,
 			})
-		end
-
-		if SLIM_CONTEXT_TOKENS > 0 and session:estimated_session_tokens() >= SLIM_CONTEXT_TOKENS then
-			local slimmed, changed, bytes_removed, slim_details = compaction.slim_history(session)
 			if slimmed then
+				session.last_usage = nil
 				local reason_counts = {}
 				local label_counts = {}
 				for _, detail in ipairs(slim_details or {}) do
@@ -574,10 +566,9 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 					})
 				end
 			end
-		end
-			do
 			local coalesced, coalesced_count, coalesced_bytes = compaction.coalesce_slimmed_history(session)
 			if coalesced then
+				session.last_usage = nil
 				log("[context] coalesced slimmed history messages=%d bytes_removed=%d remaining_messages=%d session_tokens=%d",
 					coalesced_count,
 					coalesced_bytes,
@@ -594,9 +585,49 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 					})
 				end
 			end
+			if slimmed or coalesced then
+				tokens = session:estimated_model_input_tokens_usage_aware()
 			end
+		end
 
-			local context_ok, context_error = prepare_model_context(step)
+		local hard_limit = tonumber(session.context_hard_limit)
+			or context_limits.max_input_tokens(session.model)
+		if hard_limit and hard_limit > 0 and tokens >= hard_limit then
+			local text = string.format(
+				"Stopped before exceeding the context limit (%d estimated tokens >= %d). Context could not be reduced below the limit without splitting the active turn.",
+				tokens,
+				hard_limit
+			)
+			log("[context] hard limit stopped model call step=%d tokens=%d limit=%d", step, tokens, hard_limit)
+			return false, text
+		end
+		return true
+	end
+
+	local step = 0
+	while step < max_tool_steps do
+		step = step + 1
+		if control.before_step then control.before_step(session) end
+		-- Check for cancellation
+		if is_cancelled() then
+			log_separator("CANCELLED BY USER")
+			return {
+				text = "",
+				events = events,
+				_response_meta = last_response_meta,
+			}
+		end
+
+		if step > 1 and on_thinking then
+			on_thinking({
+				step = step,
+				messages = #session.messages,
+				tools = last_batch_tool_executions,
+				total_tools = total_tool_executions,
+			})
+		end
+
+		local context_ok, context_error = prepare_model_context(step)
 			if not context_ok then
 				return {
 					text = context_error,
@@ -672,7 +703,7 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 			end
 			if dropped_inventory > 0 then
 				tool_calls = retained
-				session:add_user(table.concat({
+				add_harness_notice(session, table.concat({
 					"Completion-audit inventory guard: redundant ls/find calls were not executed.",
 					"Do not reconfirm filenames or workspace contents already established by mutation results. Use the existing evidence and finish the audit, or run only a specific missing validation.",
 				}, "\n"))
@@ -702,7 +733,7 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 				false_protocol_apology_retries = false_protocol_apology_retries + 1
 				log_separator("FALSE TOOL PROTOCOL APOLOGY - CONTINUING")
 				log("[tool-protocol] false_apology_retry=%d text=%s", false_protocol_apology_retries, compact_log_text(text, 1200))
-				session:add_user(table.concat({
+				add_harness_notice(session, table.concat({
 					"Your last response incorrectly claimed the previous tool-call turn was malformed or missing tool results.",
 					"The tool results were available and already processed by the harness.",
 					"Do not apologize for tool protocol. Continue from the actual tool results and either make the next required tool call or give the final user-facing summary.",
@@ -729,7 +760,7 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 				-- final ordinary round; it may spend that allowance on one narrow check.
 				max_tool_steps = max_tool_steps + 1
 				log_separator("RESEARCH BUILD COMPLETION AUDIT")
-				session:add_user(table.concat({
+				add_harness_notice(session, table.concat({
 					"Harness completion audit: do not return the previous completion summary yet.",
 					"Compare the original request, primary-source requirements discovered during research, implementation, and actual tool evidence.",
 					"Check that mandatory current platform/API requirements became acceptance criteria and that each completion claim has matching evidence.",
@@ -830,7 +861,7 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 				tostring(dependency_target), dropped_for_dependency)
 		end
 		if dropped_for_duplicate >= 2 or (dropped_for_duplicate > 0 and dropped_for_duplicate >= math.ceil(#tool_calls / 2)) then
-			session:add_user(table.concat({
+			add_harness_notice(session, table.concat({
 				"Duplicate tool-call guard: you repeated " .. tostring(dropped_for_duplicate) .. " identical tool call" .. (dropped_for_duplicate == 1 and "" or "s") .. " in the previous response.",
 				"Only unique calls were executed.",
 				"Continue from the executed tool results. Do not repeat identical tool calls unless a prior result explicitly requires a retry.",
@@ -974,7 +1005,15 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 					end
 					trace("tool_result", { model_call_id = model_call_id, call_id = tc.runtime_call_id,
 						model_index = i, name = tc.name, args = tc.args, result = result, model_message = msg })
-					session:add_tool_result(tc.name, msg, tc.native_call_id)
+					local args = tc.args or {}
+					local tool_meta = {
+						status = result.is_error and "error" or "ok",
+					}
+					if args.path ~= nil then tool_meta.path = tostring(args.path) end
+					if args.offset ~= nil then tool_meta.offset = args.offset end
+					if args.limit ~= nil then tool_meta.limit = args.limit end
+					if args.command ~= nil then tool_meta.command = tostring(args.command) end
+					session:add_tool_result(tc.name, msg, tc.native_call_id, tool_meta)
 				end
 			end
 			trace("tool_batch_end", {model_call_id=model_call_id, calls=#batch, returned=batch_returned, had_error=batch_failed})
@@ -984,7 +1023,7 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 			then
 				normal_recovery_activated = true
 				max_tool_steps = MAX_TOOL_STEPS + NORMAL_FAILURE_RECOVERY_STEPS
-				session:add_user(table.concat({
+				add_harness_notice(session, table.concat({
 					"Recovery tool budget activated after a late tool or verification failure.",
 					"Stop broad research and scope expansion. Diagnose the observed failure, apply the smallest coherent fix, rerun the narrow verification, then finish the requested validation or documentation.",
 					"You have up to " .. tostring(NORMAL_FAILURE_RECOVERY_STEPS) .. " additional tool calls. Do not claim completion unless the relevant check passes.",
@@ -1014,7 +1053,7 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 				else
 					cap_message = "Batch cap reached: only the first " .. tostring(effective_batch_cap) .. " tool calls ran; " .. tostring(dropped_for_batch_cap) .. " later calls were deferred. Continue with at most " .. tostring(effective_batch_cap) .. " tool calls in the next batch."
 				end
-				session:add_user(cap_message)
+				add_harness_notice(session, cap_message)
 				if on_thinking then
 					on_thinking({
 						step = step,
@@ -1027,7 +1066,7 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 			end
 			if dropped_for_dependency > 0 then
 				local total_deferred = dropped_for_dependency + dropped_for_batch_cap
-				session:add_user(table.concat({
+				add_harness_notice(session, table.concat({
 					"Tool dependency boundary reached: only the first " .. tostring(#batch) .. " calls ran; " .. tostring(total_deferred) .. " later calls were deferred.",
 					"A later read targeted a file modified earlier in the same response, but mutation results were not yet available while that response was generated.",
 					"Continue from the executed results. Re-read the modified file now if needed, then make any remaining changes in a new batch.",
@@ -1058,7 +1097,7 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 			and total_tool_executions >= (MAX_TOOL_STEPS - NORMAL_TOOL_RESERVE)
 		then
 			normal_budget_warned = true
-			session:add_user(table.concat({
+			add_harness_notice(session, table.concat({
 				"Normal-mode tool budget reserve reached.",
 				"Do not begin broad research, inventory, or scope expansion. Use the remaining base budget for the shortest complete closure path: implement the essential slice, run the narrowest relevant check, fix observed failures, rerun that check, and finish required documentation.",
 				"A late tool or verification failure can activate a bounded recovery allowance, but unused base budget is not evidence that the task is complete.",
@@ -1080,7 +1119,7 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 			then
 				normal_closure_activated = true
 				max_tool_steps = MAX_TOOL_STEPS + NORMAL_FAILURE_RECOVERY_STEPS
-				session:add_user(table.concat({
+				add_harness_notice(session, table.concat({
 					"Base tool budget reached with an implementation still in progress.",
 					"A bounded closure allowance is now active. Use it only to finish already-started essential files, generate required build artifacts or lockfiles, run the narrowest relevant validation, fix observed failures, and rerun that validation.",
 					"Do not start new research, optional features, examples, or documentation expansion. Do not hand verification commands back to the user when they can be run here.",
@@ -1104,17 +1143,17 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 
 	log_separator("TOOL BUDGET EXHAUSTED")
 	if normal_recovery_activated then
-		session:add_user(table.concat({
+		add_harness_notice(session, table.concat({
 			"Recovery tool budget exhausted.",
 			"Stop using tools now and report the exact failing or incomplete verification without implying completion.",
 		}, "\n"))
 	elseif normal_closure_activated then
-		session:add_user(table.concat({
+		add_harness_notice(session, table.concat({
 			"Implementation closure allowance exhausted.",
 			"Stop using tools now and report the exact incomplete artifact or validation without implying completion.",
 		}, "\n"))
 	else
-		session:add_user("Tool budget reached. Stop using tools now and answer from the information already gathered.")
+		add_harness_notice(session, "Tool budget reached. Stop using tools now and answer from the information already gathered.")
 	end
 	if control.before_step then control.before_step(session) end
 	local final_context_ok, final_context_error = prepare_model_context(max_tool_steps + 1)

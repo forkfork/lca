@@ -131,10 +131,26 @@ function session.create(options)
 	}, session)
 end
 
+function session.is_human_user_message(message)
+	return type(message) == "table"
+		and message.role == "user"
+		and not message.tool_name
+		and not message.operational_snapshot
+		and not message.harness_notice
+end
+
 function session:add_user(text)
 	self.messages[#self.messages + 1] = {
 		role = "user",
 		text = text,
+	}
+end
+
+function session:add_harness_notice(text)
+	self.messages[#self.messages + 1] = {
+		role = "user",
+		text = text,
+		harness_notice = true,
 	}
 end
 
@@ -149,13 +165,16 @@ function session:add_assistant(text, provider_items)
 	self.messages[#self.messages + 1] = message
 end
 
-function session:add_tool_result(name, text, native_call_id)
+function session:add_tool_result(name, text, native_call_id, meta)
 	local message = {
 		role = "user",
 		text = text,
 		tool_name = name,
 	}
 	if native_call_id then message.native_call_id = native_call_id end
+	if type(meta) == "table" and next(meta) ~= nil then
+		message.tool_meta = meta
+	end
 	self.messages[#self.messages + 1] = message
 end
 
