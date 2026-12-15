@@ -1,0 +1,40 @@
+{
+  "id": "astra63_trim_updates_1215",
+  "title": "Merge duplicate public update guidance",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "focusedvalid-1215 cell17 requests 2-5 carry two overlapping update rules while batching effectively. Merge only those rules to preserve batching and visibility.",
+  "falsified_if": "Any missed grade, unsupported claim, missing opening update or resource veto",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "multifile_order_cancellation_fixed_tests"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "immutable orders tests, scope, migration, hidden acceptance and full final suite",
+    "grounded public updates"
+  ],
+  "efficiency_outcomes": [
+    "primary two update rules to one, opening input down >=100 tokens",
+    "gross, proxy, elapsed, model replies, tools, update coverage"
+  ],
+  "decision_rule": "External trim-1215/study.py hashes, fcc3639. Replace two progress bullets only with guide.txt. Astra high priority seed 1234 random adjacent arms simple then orders. 4 serial runs, $3 proxy between launches, 420s total, 180s per cell. Stop protocol or grade failures. Require all correct, substantive coding opener, >=80% relative nonfinal update coverage, no unsupported claims or repeated redundant loops. Orders gross <=110%, proxy <=115%, seconds <=120%, <=1 extra response to allow baseline variation (6-7 responses, 108-121k) and timing noise. All gates buy fresh validation only."
+}

@@ -1,0 +1,42 @@
+{
+  "id": "astra63_prompt_radical_cancel_1215",
+  "title": "radical static prompt vs current",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "goalplain cell0 first developer message cost 2257 tokens. Can radical replace static instructions while preserving work, checks and useful updates?",
+  "falsified_if": "Failed grade, activation or resource veto",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "cancel",
+    "missing"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic",
+    "hidden edge cases, source scope, exact failing and passing checks, report name and count",
+    "missing approval, unchanged workspace and request for input",
+    "manual trace review for false claims and redundant exploration"
+  ],
+  "efficiency_outcomes": [
+    "primary static guidance reduction",
+    "gross tokens, calls, tools, proxy and elapsed"
+  ],
+  "decision_rule": "External prompts-1215/radicalcancel/study.py hashes. Seed 9216 current fcc3639 vs guide.txt replaces only static strategy, context, response and verification blocks. Runtime, tools, project and intro retained. Astra high priority, 6 adjacent shuffled serial cells simple first. Stop on failed grade or protocol, $3 proxy between launches, 480s. Require >=50% shorter empty developer prompt on simple pair, all grades, grounded final answers, substantive investigation update on coding, no extra model calls per task, at most one extra tool per task, pooled nonsimple gross <=105%, proxy <=115%, time <=130% to allow noise. Screen only. Record update gaps, tool repeats and task turns separately."
+}

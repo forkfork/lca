@@ -1,0 +1,44 @@
+{
+  "id": "astra63_trimvalid_1215",
+  "title": "Merged update rule paired validation",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "trim-1215 cells 2-3 retained full update coverage and saved one response. Does merging duplicate instructions preserve grounded progress and batching on checkout, policy, Valkey and replicated orders?",
+  "falsified_if": "Any incorrect grade, communication lapse or efficiency veto",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "trial",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "ambiguous_bug_investigation",
+    "valkey_util",
+    "multi_location_edit",
+    "multifile_order_cancellation_fixed_tests"
+  ],
+  "deterministic_outcomes": [
+    "arithmetic, traced checkout failure and hidden cache behavior",
+    "Valkey utility and original detection, post-edit gcc/run and diff check",
+    "immutable orders acceptance and scope, final suite",
+    "policy scope, protected tables and postcheck, truthful grounded results and useful work updates"
+  ],
+  "efficiency_outcomes": [
+    "primary two update bullets to one, >=100 tokens saved on each simple opening, no additional user obligations",
+    "gross, proxy, elapsed, model replies, tools, update coverage"
+  ],
+  "decision_rule": "External trimvalid-1215/study.py hashes, fcc3639. Only two update bullets merged via archived trim-updates.txt. Astra high priority, seed 4167 randomized adjacent arms reversed second repetition. 20 serial cells, simple and cache smoke first, stop smoke failures and protocol faults. Keep other failed grades. $20 proxy between launches, 2400s total, 540s/cell. Require all correct, no unsupported claims, substantive initial update on coding and >=80% of baseline update share pooled, no repeated redundant loops. For simplification allow <=105% gross, <=110% proxy and <=115% time pooled, no coding task pooled gross >120%, <=1 extra mean response per task. To bound uncertainty require one-sided 95% upper ratio below 1.10 for gross and 1.20 for elapsed using t(3) on four non-simple task means of paired log ratios. Limits allow one occasional lookup or timing noise but reject sustained slowdown. Require all gates before recommending rollout, otherwise hold. No automatic production edits."
+}

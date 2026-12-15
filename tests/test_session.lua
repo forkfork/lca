@@ -328,6 +328,21 @@ run_test("system prompt is frozen for cache stability", function()
 	assert_eq(second:get_system_prompt(), prompt_before)
 end)
 
+run_test("system prompt keeps investigation updates alongside tools in one rule", function()
+	local prompt = session_module.create({}):get_system_prompt()
+	local updates = 0
+	for line in prompt:gmatch("[^\n]+") do
+		if line:find("investigat") and line:find("public text", 1, true) then
+			updates = updates + 1
+			assert(line:find("concrete question", 1, true))
+			assert(line:find("new evidence", 1, true))
+			assert(line:find("alongside tools in the same response", 1, true))
+			assert(line:find("web searches", 1, true))
+		end
+	end
+	assert_eq(updates, 1)
+end)
+
 run_test("system prompt bounds duplicate verification evidence", function()
 	local s = session_module.create({ model = "gpt-5.6-sol" })
 	local prompt = s:get_system_prompt()
