@@ -58,5 +58,62 @@ assert(count==2)
 local function remove(dir)
 	local scan=assert(uv.fs_scandir(dir));while true do local name,kind=uv.fs_scandir_next(scan);if not name then break end;local p=dir..'/'..name;if kind=='directory' then remove(p) else assert(uv.fs_unlink(p)) end end;assert(uv.fs_rmdir(dir))
 end
+-- Nested core.run_session with per-session transcripts must isolate sequence/turn_id.
+do
+	local core = require('agent.core')
+	local sessions = require('agent.session')
+	local providers = require('agent.providers')
+	local orig_load = providers.load
+	local outer_log = root .. '/outer.log'
+	local inner_log = root .. '/inner.log'
+	local outer_sink = core.open_transcript(outer_log)
+	local inner_sink = core.open_transcript(inner_log)
+	local ran_inner = false
+	providers.load = function()
+		return {
+			complete = function(req)
+				if not ran_inner and req.session_id == 'outer-sess' then
+					ran_inner = true
+					local inner = sessions.create({ session_id = 'inner-sess' })
+					inner.cwd = root
+					inner:add_user('inner work')
+					core.run_session(inner, nil, nil, nil, nil, { transcript = inner_sink })
+				end
+				return { text = 'ok:' .. tostring(req.session_id), _native_tool_calls = {}, _output_items = {} }
+			end,
+		}
+	end
+	local outer = sessions.create({ session_id = 'outer-sess' })
+	outer.cwd = root
+	outer:add_user('outer work')
+	local ok, err = pcall(core.run_session, outer, nil, nil, nil, nil, { transcript = outer_sink })
+	providers.load = orig_load
+	outer_sink:close()
+	inner_sink:close()
+	assert(ok, err)
+	local function read_events(path)
+		local list = {}
+		local cjson = require('cjson')
+		for line in io.lines(path) do
+			if line ~= '' then list[#list + 1] = cjson.decode(line) end
+		end
+		return list
+	end
+	local outer_events = read_events(outer_log .. '.jsonl')
+	local inner_events = read_events(inner_log .. '.jsonl')
+	assert(#outer_events == 6 and #inner_events == 6)
+	for i, ev in ipairs(outer_events) do
+		assert(ev.sequence == i, 'outer sequence mismatch')
+		if ev.event == 'turn_start' or ev.event == 'turn_end' then
+			assert(ev.turn_id == 1 and ev.data.session_id == 'outer-sess')
+		end
+	end
+	for i, ev in ipairs(inner_events) do
+		assert(ev.sequence == i, 'inner sequence mismatch')
+		if ev.event == 'turn_start' or ev.event == 'turn_end' then
+			assert(ev.turn_id == 1 and ev.data.session_id == 'inner-sess')
+		end
+	end
+end
 remove(root)
 print('trace persistence, append, torn-tail recovery, permissions, fsync failures and SIGKILL: PASS')

@@ -3,9 +3,14 @@ local shell = require("agent.util.shell")
 
 local ls = {}
 
+function ls.command(args, context)
+	local target = path.resolve((args and args.path) or ".", (context and context.cwd) or ".")
+	return "ls -1 " .. shell.quote(target) .. " 2>/dev/null"
+end
+
 function ls.execute(args, context)
 	local target = path.resolve(args.path or ".", context.cwd)
-	local command = "ls -1 " .. shell.quote(target) .. " 2>/dev/null"
+	local command = ls.command(args, context)
 	local ok, output = pcall(shell.capture, command, context.executor)
 	if not ok then
 		local exists = (context.executor or shell):run("test -e " .. shell.quote(target))

@@ -214,6 +214,7 @@ function session:get_system_prompt()
 		self.system_prompt = system_prompt.build({
 			cwd = self.cwd,
 			model = self.model,
+			executor = self.executor,
 		})
 		self.system_prompt_version = SYSTEM_PROMPT_VERSION
 		self.system_prompt_native_tools = true

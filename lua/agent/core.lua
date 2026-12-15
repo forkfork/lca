@@ -143,35 +143,58 @@ end
 
 -- Transcript logging: stable run IDs, append-only storage and durable boundaries.
 local trace_log = require("agent.trace_log")
-local transcript_writer = nil
-local trace_sequence, trace_turn = 0, 0
-local function trace(kind, data)
-	if not transcript_writer then return end
-	trace_sequence = trace_sequence + 1
+local default_transcript = nil
+local active_transcript = nil
+
+local function emit_event(sink, kind, data)
+	if not sink or not sink.writer then return end
+	sink.sequence = sink.sequence + 1
 	local seconds, micros = uv.gettimeofday()
-	transcript_writer:event({
-		sequence = trace_sequence, event = kind,
+	sink.writer:event({
+		sequence = sink.sequence, event = kind,
 		timestamp = os.date("!%Y-%m-%dT%H:%M:%S", seconds) .. string.format(".%06dZ", micros),
-		monotonic_ms = uv.hrtime() / 1000000, turn_id = trace_turn, data = data,
+		monotonic_ms = uv.hrtime() / 1000000, turn_id = sink.turn, data = data,
 	})
 end
-function core.set_transcript(path)
-	if transcript_writer then
-		local writer = transcript_writer
-		local ok, err = pcall(trace, "log_close", {})
-		transcript_writer = nil
-		local closed, close_err = pcall(writer.close, writer)
+
+local function current_transcript()
+	return active_transcript or default_transcript
+end
+
+local function trace(kind, data)
+	emit_event(current_transcript(), kind, data)
+end
+
+function core.open_transcript(path)
+	local writer = trace_log.open(path)
+	local sink = { writer = writer, sequence = 0, turn = 0 }
+	function sink:close()
+		if not self.writer then return end
+		local w = self.writer
+		local ok, err = pcall(emit_event, self, "log_close", {})
+		self.writer = nil
+		local closed, close_err = pcall(w.close, w)
 		assert(ok, err); assert(closed, close_err)
 	end
+	emit_event(sink, "log_open", { readable_path = path, pid = uv.getpid(), cwd = uv.cwd(),
+		recovered_tail = writer.recovered_tail, durability = "fsync_action_boundaries" })
+	return sink
+end
+
+function core.set_transcript(path)
+	if default_transcript then
+		local prev = default_transcript
+		default_transcript = nil
+		prev:close()
+	end
 	if path then
-		transcript_writer = trace_log.open(path)
-		trace_sequence, trace_turn = 0, 0
-		trace("log_open", { readable_path = path, pid = uv.getpid(), cwd = uv.cwd(),
-			recovered_tail = transcript_writer.recovered_tail, durability = "fsync_action_boundaries" })
+		default_transcript = core.open_transcript(path)
 	end
 end
+
 local function log(fmt, ...)
-	if transcript_writer then transcript_writer:text(string.format(fmt, ...) .. "\n") end
+	local sink = current_transcript()
+	if sink and sink.writer then sink.writer:text(string.format(fmt, ...) .. "\n") end
 end
 
 function core.debug_log(fmt, ...)
@@ -186,15 +209,18 @@ end
 
 -- Shared by the tool loop and context summarization so both are replayable.
 function core.complete_logged(provider, request, on_token, model_call_id)
-	model_call_id = model_call_id or (tostring(trace_turn) .. ":summary:" .. tostring(trace_sequence + 1))
+	local sink = current_transcript()
+	local turn = sink and sink.turn or 0
+	local seq = sink and sink.sequence or 0
+	model_call_id = model_call_id or (tostring(turn) .. ":summary:" .. tostring(seq + 1))
 	trace("model_request", { model_call_id = model_call_id, session_id = request.session_id,
 		model = request.model, reasoning_effort = request.reasoning_effort, service_tier = request.service_tier,
 		tool_scope = request.tool_scope, system_prompt = request.system_prompt, messages = request.messages,
 		native_tool_pair_closure = request.native_tool_pair_closure })
 	local previous_protocol = request.on_protocol
-	if transcript_writer then
+	if sink and sink.writer then
 		request.on_protocol = function(kind, data)
-			trace(kind, { model_call_id = model_call_id, payload = data })
+			emit_event(sink, kind, { model_call_id = model_call_id, payload = data })
 			if previous_protocol then previous_protocol(kind, data) end
 		end
 	end
@@ -657,7 +683,8 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 			on_activity = control.on_model_activity,
 		}
 		if control.on_request then control.on_request(request) end
-		local model_call_id = tostring(trace_turn) .. ":" .. tostring(step)
+		local active_sink = current_transcript()
+		local model_call_id = tostring(active_sink and active_sink.turn or 0) .. ":" .. tostring(step)
 		local response = core.complete_logged(provider, request, on_token, model_call_id)
 		track_response_usage(response)
 		if control.on_response then control.on_response(response) end
@@ -1205,17 +1232,21 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 end
 
 -- The end marker describes control flow, never claims that the task was correct.
-function core.run_session(session, ...)
+function core.run_session(session, on_token, on_tool, on_thinking, on_wait, control)
 	local started = uv.hrtime()
-	trace_turn = trace_turn + 1
+	local prev_transcript = active_transcript
+	local sink = (type(control) == "table" and control.transcript) or session.transcript or default_transcript
+	active_transcript = sink
+	if sink then sink.turn = sink.turn + 1 end
 	trace("turn_start", { session_id = session.id, cwd = session.cwd, messages = session.messages })
-	local result = table.pack(pcall(run_session_impl, session, ...))
+	local result = table.pack(pcall(run_session_impl, session, on_token, on_tool, on_thinking, on_wait, control))
 	local value = result[2]
 	local status = not result[1] and "error" or (type(value) == "table" and value._cancelled and "cancelled" or "returned")
 	trace("turn_end", { session_id = session.id, status = status,
 		elapsed_ms = (uv.hrtime() - started) / 1000000,
 		error = not result[1] and tostring(value) or nil,
 		usage = result[1] and type(value) == "table" and value._turn_usage or nil })
+	active_transcript = prev_transcript
 	if not result[1] then error(value, 0) end
 	return table.unpack(result, 2, result.n)
 end

@@ -80,11 +80,11 @@ function write.execute(args, context)
 	end
 
 	-- Pre-write syntax check — block writes that introduce invalid syntax.
-	local lint_output = lint.check_content(target, content)
+	local lint_output = lint.check_content(target, content, context.executor)
 	if lint_output then
 		local ok, original = pcall(fs.read_file, target)
 		if ok then
-			local original_lint = lint.check_content(target, original)
+			local original_lint = lint.check_content(target, original, context.executor)
 			if original_lint and normalize_lint_output(original_lint, target) == normalize_lint_output(lint_output, target) then
 				lint_output = nil
 			end

@@ -12,15 +12,19 @@ local function truncate(output)
 	return output:sub(1, MAX_BYTES) .. "\n[truncated at " .. MAX_BYTES .. " bytes]", true
 end
 
-function find_tool.execute(args, context)
-	local target = path.resolve(args.path or ".", context.cwd)
-	local max_depth = math.floor(tonumber(args.maxDepth) or 3)
-	local pattern = args.pattern or ""
+function find_tool.command(args, context)
+	local target = path.resolve((args and args.path) or ".", (context and context.cwd) or ".")
+	local max_depth = math.floor(tonumber(args and args.maxDepth) or 3)
+	local pattern = (args and args.pattern) or ""
 	local command = "find " .. shell.quote(target) .. " -maxdepth " .. tostring(max_depth) .. " -type f"
 	if pattern ~= "" then
 		command = command .. " -name " .. shell.quote(pattern)
 	end
-	command = command .. " | sort"
+	return command .. " | sort"
+end
+
+function find_tool.execute(args, context)
+	local command = find_tool.command(args, context)
 
 	local ok, output = pcall(shell.capture, command, context.executor)
 	if not ok then

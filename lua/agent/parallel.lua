@@ -2,7 +2,10 @@ local uv = require("luv")
 local registry = require("agent.tool_registry")
 local path_util = require("agent.util.path")
 local shell_util = require("agent.util.shell")
+local ls_tool = require("agent.tools.ls")
+local find_tool = require("agent.tools.find")
 local grep_tool = require("agent.tools.grep")
+local apply_patch_tool = require("agent.tools.apply_patch")
 
 local parallel = {}
 
@@ -148,20 +151,10 @@ local function path_exists(path)
 end
 
 local function tool_to_command(name, args, context)
-	local cwd = context.cwd or "."
-
 	if name == "ls" then
-		local target = path_util.resolve(args.path or ".", cwd)
-		return "ls -1 " .. shell_util.quote(target) .. " 2>/dev/null"
+		return ls_tool.command(args, context)
 	elseif name == "find" then
-		local target = path_util.resolve(args.path or ".", cwd)
-		local max_depth = math.floor(tonumber(args.maxDepth) or 3)
-		local pattern = args.pattern or ""
-		local cmd = "find " .. shell_util.quote(target) .. " -maxdepth " .. tostring(max_depth) .. " -type f"
-		if pattern ~= "" then
-			cmd = cmd .. " -name " .. shell_util.quote(pattern)
-		end
-		return cmd .. " | sort"
+		return find_tool.command(args, context)
 	elseif name == "grep" then
 		return grep_tool.command(args, context)
 	end
@@ -314,6 +307,57 @@ local function pending_job_id_result()
 	}
 end
 
+local function atomic_patch_aborted_result(path, failed_path)
+	return {
+		is_error = true,
+		ui_state = "deferred",
+		content = "Aborted patch to " .. tostring(path) .. " because another patch in this batch failed validation (" .. tostring(failed_path) .. "); no files were modified.",
+		summary = "atomic batch aborted",
+	}
+end
+
+local function stage_atomic_patches(other_batch, read_targets, context)
+	local candidates = {}
+	local seen_targets = {}
+	for _, item in ipairs(other_batch) do
+		local tc = item.tc
+		if tc.name == "apply_patch" then
+			local target = file_mutation_target(tc, context)
+			if not target or read_targets[target] or seen_targets[target] then
+				return nil
+			end
+			seen_targets[target] = true
+			candidates[#candidates + 1] = { item = item, target = target }
+		elseif FILE_MUTATION_TOOLS[tc.name] or tc.name == "run" then
+			-- Stop scanning if a non-patch mutation or shell command precedes patches.
+			if #candidates == 0 then return nil end
+		end
+	end
+	if #candidates < 2 then return nil end
+
+	local plans = {}
+	local errors = {}
+	local first_failed_path = nil
+	for _, entry in ipairs(candidates) do
+		local plan, err = apply_patch_tool.prepare(entry.item.tc.args or {}, context)
+		if plan then
+			plans[entry.item.index] = plan
+		else
+			errors[entry.item.index] = err
+			if not first_failed_path then
+				first_failed_path = (entry.item.tc.args and entry.item.tc.args.path) or entry.target
+			end
+		end
+	end
+	return {
+		plans = plans,
+		errors = errors,
+		first_failed_path = first_failed_path,
+		committed = {},
+		aborted = first_failed_path ~= nil,
+	}
+end
+
 local function execute_flat_batch(tool_calls, context, on_tool)
 	local shell_batch = {}
 	local other_batch = {}
@@ -432,6 +476,7 @@ local function execute_flat_batch(tool_calls, context, on_tool)
 	max_read_batch_bytes = math.max(1000, math.floor(max_read_batch_bytes))
 	local mutation_failed = false
 	local pending_job_start = false
+	local atomic_patches = stage_atomic_patches(other_batch, read_targets, context)
 	for _, item in ipairs(other_batch) do
 		-- Check cancellation between sequential tool executions
 		if is_cancelled() then break end
@@ -448,6 +493,27 @@ local function execute_flat_batch(tool_calls, context, on_tool)
 			result = stale_batch_result(mutation_target)
 		elseif tc.name == "read" and read_batch_bytes >= max_read_batch_bytes then
 			result = read_budget_result(max_read_batch_bytes)
+		elseif atomic_patches and (atomic_patches.plans[item.index] or atomic_patches.errors[item.index]) then
+			emit_start(on_tool, tc, item.index)
+			if atomic_patches.errors[item.index] then
+				result = atomic_patches.errors[item.index]
+			elseif atomic_patches.aborted then
+				result = atomic_patch_aborted_result((tc.args and tc.args.path) or mutation_target, atomic_patches.first_failed_path)
+			else
+				local plan = atomic_patches.plans[item.index]
+				result = apply_patch_tool.commit(plan, context)
+				if result and not result.is_error then
+					atomic_patches.committed[#atomic_patches.committed + 1] = plan
+					if mutation_target then mutated_targets[mutation_target] = true end
+				else
+					atomic_patches.aborted = true
+					atomic_patches.first_failed_path = (tc.args and tc.args.path) or mutation_target
+					for j = #atomic_patches.committed, 1, -1 do
+						apply_patch_tool.rollback(atomic_patches.committed[j])
+					end
+					atomic_patches.committed = {}
+				end
+			end
 		else
 			emit_start(on_tool, tc, item.index)
 			result = execute_tool(tc, item.index, context, on_tool)

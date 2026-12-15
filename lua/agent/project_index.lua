@@ -1,3 +1,5 @@
+local shell = require("agent.util.shell")
+
 local project_index = {}
 
 local KEY_FILES = {
@@ -21,25 +23,23 @@ local KEY_FILE_MAX_LINES = 30
 local TREE_MAX_FILES = 200
 local TREE_MAX_DEPTH = 4
 
-local function shell_exec(cmd)
-	local handle = io.popen(cmd .. " 2>/dev/null")
-	if not handle then return nil end
-	local output = handle:read("*a")
-	handle:close()
-	if output then
-		return output:gsub("%s+$", "")
+local function shell_exec(cmd, executor)
+	local result = (executor or shell):run(cmd .. " 2>/dev/null")
+	if not result or result.error then return nil end
+	if result.output then
+		return result.output:gsub("%s+$", "")
 	end
 	return nil
 end
 
-local function is_git_repo(cwd)
-	local result = shell_exec(string.format("cd %q && git rev-parse --is-inside-work-tree", cwd))
+local function is_git_repo(cwd, executor)
+	local result = shell_exec(string.format("cd %q && git rev-parse --is-inside-work-tree", cwd), executor)
 	return result == "true"
 end
 
-local function build_file_tree(cwd)
+local function build_file_tree(cwd, executor)
 	local cmd
-	if is_git_repo(cwd) then
+	if is_git_repo(cwd, executor) then
 		cmd = string.format(
 			"cd %q && { git ls-files; git ls-files --others --exclude-standard; } | sort -u",
 			cwd
@@ -57,7 +57,7 @@ local function build_file_tree(cwd)
 		)
 	end
 
-	local output = shell_exec(cmd)
+	local output = shell_exec(cmd, executor)
 	if not output or output == "" then
 		return nil, false
 	end
@@ -116,12 +116,12 @@ local function read_key_file_summary(cwd, filename)
 	return content
 end
 
-function project_index.build(cwd)
+function project_index.build(cwd, executor)
 	cwd = cwd or "."
 
 	local parts = {}
 
-	local tree, truncated = build_file_tree(cwd)
+	local tree, truncated = build_file_tree(cwd, executor)
 	if tree then
 		parts[#parts + 1] = "# Project Structure"
 		parts[#parts + 1] = ""

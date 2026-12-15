@@ -9,17 +9,19 @@ local CHECKERS = {
 	sh = { cmd = "bash", args = "-n" },
 }
 
-local cached_lua
+local cached_lua = setmetatable({}, { __mode = "k" })
 
-local function which(cmd)
-	local handle = io.popen("command -v " .. shell.quote(cmd) .. " 2>/dev/null", "r")
-	if not handle then return false end
-	local result = handle:read("*l")
-	handle:close()
-	return result and result ~= ""
+local function run_cmd(cmd, executor)
+	local result = (executor or shell):run(cmd)
+	return result.output or "", result.code
 end
 
-local function executable_exists(value)
+local function which(cmd, executor)
+	local output, code = run_cmd("command -v " .. shell.quote(cmd) .. " 2>/dev/null", executor)
+	return code == 0 and output:match("%S") ~= nil
+end
+
+local function executable_exists(value, executor)
 	if not value or value == "" then return false end
 	if value:find("/", 1, true) then
 		local file = io.open(value, "r")
@@ -29,19 +31,20 @@ local function executable_exists(value)
 		end
 		return false
 	end
-	return which(value)
+	return which(value, executor)
 end
 
-local function lua_can_parse(candidate)
+local function lua_can_parse(candidate, executor)
 	local probe = "assert(load('local x = 1 ~ 2'))"
 	local command = shell.quote(candidate) .. " -e " .. shell.quote(probe) .. " >/dev/null 2>&1"
-	local ok, reason, code = os.execute(command)
-	return ok == true or ok == 0 or code == 0 or (reason == "exit" and code == 0)
+	local _, code = run_cmd(command, executor)
+	return code == 0
 end
 
-local function lua_checker()
-	if cached_lua ~= nil then
-		return cached_lua
+local function lua_checker(executor)
+	local key = executor or shell
+	if cached_lua[key] ~= nil then
+		return cached_lua[key] or nil
 	end
 
 	local candidates = {}
@@ -60,42 +63,39 @@ local function lua_checker()
 
 	local seen = {}
 	for _, candidate in ipairs(candidates) do
-		if candidate and candidate ~= "" and not seen[candidate] and executable_exists(candidate) then
+		if candidate and candidate ~= "" and not seen[candidate] and executable_exists(candidate, executor) then
 			seen[candidate] = true
-			if lua_can_parse(candidate) then
-				cached_lua = candidate
-				return cached_lua
+			if lua_can_parse(candidate, executor) then
+				cached_lua[key] = candidate
+				return candidate
 			end
 		end
 	end
 
-	cached_lua = false
+	cached_lua[key] = false
 	return nil
 end
 
-local function checker_command(ext, file_path)
+local function checker_command(ext, file_path, executor)
 	if ext == "lua" then
-		local lua = lua_checker()
+		local lua = lua_checker(executor)
 		if not lua then return nil end
 		return "LCA_LINT_FILE=" .. shell.quote(file_path) .. " " .. shell.quote(lua) .. " -e " .. shell.quote("assert(loadfile(os.getenv('LCA_LINT_FILE')))") .. " 2>&1"
 	end
 
 	local checker = CHECKERS[ext]
 	if not checker then return nil end
-	if not which(checker.cmd) then return nil end
+	if not which(checker.cmd, executor) then return nil end
 	return checker.cmd .. " " .. checker.args .. " " .. shell.quote(file_path) .. " 2>&1"
 end
 
-function lint.check(file_path)
+function lint.check(file_path, executor)
 	local ext = file_path:match("%.([^%.]+)$")
 	if not ext then return nil end
 
-	local command = checker_command(ext, file_path)
+	local command = checker_command(ext, file_path, executor)
 	if not command then return nil end
-	local handle = io.popen(command, "r")
-	if not handle then return nil end
-	local output = handle:read("*a")
-	local _, _, code = handle:close()
+	local output, code = run_cmd(command, executor)
 
 	if code == 0 or (output and output:match("^%s*$")) then
 		return nil
@@ -104,7 +104,7 @@ function lint.check(file_path)
 	return output
 end
 
-function lint.check_content(file_path, content)
+function lint.check_content(file_path, content, executor)
 	local ext = file_path:match("%.([^%.]+)$")
 	if not ext then return nil end
 
@@ -114,18 +114,12 @@ function lint.check_content(file_path, content)
 	f:write(content)
 	f:close()
 
-	local command = checker_command(ext, tmp)
+	local command = checker_command(ext, tmp, executor)
 	if not command then
 		os.remove(tmp)
 		return nil
 	end
-	local handle = io.popen(command, "r")
-	if not handle then
-		os.remove(tmp)
-		return nil
-	end
-	local output = handle:read("*a")
-	local _, _, code = handle:close()
+	local output, code = run_cmd(command, executor)
 	os.remove(tmp)
 
 	if code == 0 or (output and output:match("^%s*$")) then

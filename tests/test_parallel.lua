@@ -518,6 +518,24 @@ run_test("session override can widen the shared read experiment budget", functio
 	end
 end)
 
+run_test("aborts multi-file patch batch atomically when a later file fails validation", function()
+	local first = tmp_dir .. "/atomic_a.lua"
+	local second = tmp_dir .. "/atomic_b.lua"
+	write_file(first, "local a = 1\n")
+	write_file(second, "local b = 2\n")
+	local results = parallel.execute_batch({
+		{ name = "apply_patch", args = { type = "update_file", path = first, diff = "@@\n-local a = 1\n+local a = 10" } },
+		{ name = "apply_patch", args = { type = "update_file", path = second, diff = "@@\n-local b = 999\n+local b = 20" } },
+		{ name = "run", args = { command = "echo should_not_run" } },
+	}, { cwd = tmp_dir })
+	assert_eq(results[1].is_error, true)
+	assert_eq(results[1].summary, "atomic batch aborted")
+	assert_eq(results[2].is_error, true)
+	assert_eq(results[3].summary, "skipped after failed mutation")
+	assert_lines(first, { "local a = 1" })
+	assert_lines(second, { "local b = 2" })
+end)
+
 os.execute("rm -rf " .. shell.quote(tmp_dir))
 
 io.write("\n" .. dim("─────────────────────────────────────") .. "\n")

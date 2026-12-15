@@ -140,15 +140,15 @@ local function assert_syntax_valid(path)
 	local ext = path:match("%.([^%.]+)$")
 	local cmd
 	if ext == "lua" then
-		cmd = shell.quote(arg[-1] or "lua") .. " -e " .. shell.quote("assert(loadfile(arg[1]))")
+		cmd = "LCA_CHECK_FILE=" .. shell.quote(full) .. " " .. shell.quote(arg[-1] or "lua") .. " -e " .. shell.quote("assert(loadfile(os.getenv('LCA_CHECK_FILE')))")
 	elseif ext == "py" then
-		cmd = "python3 -m py_compile"
+		cmd = "python3 -m py_compile " .. shell.quote(full)
 	elseif ext == "js" then
-		cmd = "node --check"
+		cmd = "node --check " .. shell.quote(full)
 	else
 		return
 	end
-	local handle = io.popen(cmd .. " " .. shell.quote(full) .. " 2>&1", "r")
+	local handle = io.popen(cmd .. " 2>&1", "r")
 	local output = handle:read("*a")
 	local _, _, code = handle:close()
 	if code ~= 0 then

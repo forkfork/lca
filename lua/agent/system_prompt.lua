@@ -58,7 +58,7 @@ end
 function system_prompt.build(options)
 	local cwd = options.cwd or "."
 	local files = project_context.load(cwd)
-	local index = project_index.build(cwd)
+	local index = project_index.build(cwd, options.executor)
 
 	return table.concat({
 		"You are an expert coding assistant. You help users by reading files, executing commands, editing code, and writing new files.",
