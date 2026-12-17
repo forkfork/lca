@@ -142,6 +142,12 @@ test("long input wraps, follows editing, and shrinks after submission", function
 	assert_eq(app.renderer.previous.rows[7][10].style.attrs[1], "reverse")
 end)
 
+test("assistant transcript preserves the end of long answers", function()
+	local text = ("A paragraph of text.\n"):rep(650) .. "Final paragraph"
+	local lines = tui._assistant_transcript_lines(text, false, 80)
+	assert_eq(lines[#lines - 2], "│ Final paragraph")
+end)
+
 test("assistant transcript wraps inside the riverbank including long links", function()
 	local lines = tui._assistant_transcript_lines(
 		"## Tools\n\n- Tools can include MCP servers, AgentCore Gateway, Browser, Code Interpreter, shell, and file operations. "

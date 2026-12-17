@@ -72,8 +72,7 @@ local function response_text(value, limit)
 		end
 		value = table.concat(repaired)
 	end
-	limit = limit or 6000
-	if #value <= limit then return value end
+	if not limit or #value <= limit then return value end
 	local result, bytes = {}, 0
 	for _, char in ipairs(lcatui.width.chars(value)) do
 		if bytes + #char > limit then break end
@@ -2362,7 +2361,7 @@ end
 
 local function assistant_transcript_lines(text, color, terminal_width)
 	terminal_width = math.max(12, math.floor(tonumber(terminal_width) or 80))
-	local source, raw_lines = response_text(text, 12000), {}
+	local source, raw_lines = response_text(text), {}
 	for line in (source .. "\n"):gmatch("(.-)\n") do raw_lines[#raw_lines + 1] = line end
 	while #raw_lines > 0 and raw_lines[#raw_lines] == "" do table.remove(raw_lines) end
 	raw_lines = transcript_tables(raw_lines)
