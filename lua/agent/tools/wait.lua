@@ -75,7 +75,7 @@ function wait.execute(args, context)
 	if inspect and (#ids > 1 or (args.tail and args.search)) then
 		return failure("Use tail or search with a single job.")
 	end
-	local ms = inspect and 0 or args.yield_ms or 30000
+	local ms = args.yield_ms or (inspect and 0 or 30000)
 	if type(ms) ~= "number" or ms < 0 or not math.tointeger(ms) then return failure("Invalid yield_ms") end
 	local job, err = jobs.wait(context.cwd, ids, { timeout_ms = ms, review = true }, context)
 	if not job then return failure(err) end

@@ -901,6 +901,32 @@ test("background run returns immediately, wait selects first completion, stop cl
 	assert(not next(session.pending_jobs))
 end)
 
+test("timed inspection waits for output without consuming it", function()
+	local ctx = { cwd = tmp_dir, session = { cwd = tmp_dir } }
+	local job = run.execute({ command = "sleep 0.5; printf 'start\\nfinish\\n'", yield_ms = 0 }, ctx).job
+	local peek = wait.execute({ id = job.id, tail = 1 }, ctx)
+	assert(peek.job and not peek.job.finished_at)
+	local progress, pumps = 0, 0
+	ctx.progress = function() progress = progress + 1 end
+	ctx.on_wait = function() pumps = pumps + 1 end
+	local tail = wait.execute({ id = job.id, tail = 1, yield_ms = 3000 }, ctx)
+	assert(tail.job and tail.job.exit_code == 0 and tail.content:find("finish") and not tail.content:find("start\n"), tail.content)
+	assert(progress > 0 and pumps > 1)
+	assert(wait.execute({ id = job.id }, ctx).content:find("start\nfinish"))
+end)
+
+test("timed search honors cancellation without stopping the job", function()
+	local ctx = { cwd = tmp_dir, session = { cwd = tmp_dir } }
+	local job = run.execute({ command = "sleep 10", yield_ms = 0 }, ctx).job
+	local pumps = 0
+	ctx.on_wait = function() pumps = pumps + 1 end
+	ctx.cancelled = function() return pumps > 1 end
+	local result = wait.execute({ id = job.id, search = "target", yield_ms = 2000 }, ctx)
+	local running = jobs.status(tmp_dir, job.id)
+	jobs.stop(tmp_dir, job.id)
+	assert(result.is_error and result.content:find("cancelled") and not running.finished_at)
+end)
+
 test("completion notices, inspection and independent cursors", function()
 	local ctx = { cwd = tmp_dir, session = { cwd = tmp_dir } }
 	local result = run.execute({ command = "printf 'first\nlast\n'", yield_ms = 0 }, ctx)

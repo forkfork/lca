@@ -1,0 +1,41 @@
+{
+  "id": "lean_valid_1228",
+  "title": "TRIAL=local minimal unique context hint on apply_patch. Repeated unseen Lua, C, ",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "TRIAL=local minimal unique context hint on apply_patch. Repeated unseen Lua, C, SQLite migration and debugging workflows. Preserve syntax, verification and independent grading.",
+  "falsified_if": "Quality, verification, scope, activation or performance gate missed.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "json_quote",
+    "url_dir",
+    "valkey_util",
+    "multifile_order_cancellation_fixed_tests",
+    "ambiguous_bug_investigation"
+  ],
+  "deterministic_outcomes": [
+    "Mock tool declarations, actual model and effort, arithmetic control, all grades, independent regrades and manual command and final review."
+  ],
+  "efficiency_outcomes": [
+    "Proxy at $10/$1/$50 per million uncached/cached/output. Report wall time, calls, tokens and failures through final."
+  ],
+  "decision_rule": "lean_valid_1228/study.py seed 122817, 2 rounds, 24 launches, $10 between runs, 1200s. Stop on failure or invalidity. Require >=20% less total unchanged diff context, reduction in >=3/5 projects and >=6/10 pairs, no increase in failed patches or scope issues. Coding elapsed >=4% faster in aggregate, >=6/10 faster, each project time <=115%, pooled cost <=105%. Both rounds must improve elapsed and leave-one-project-out ratios <=105%. Veto changed verification, diagnostics or correctness. One reversible tool sentence, frequent small benefit."
+}

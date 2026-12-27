@@ -432,6 +432,9 @@ The model uses three command tools.
   background. The same review and time limits apply to both forms.
 - `wait({id = "job_1"})` returns status, exit code when available, and new output.
   It waits up to 30 seconds by default. Use `yield_ms = 0` to check immediately.
+  With `tail` or `search`, inspection is immediate unless you specify `yield_ms`.
+  For example, `wait({id = "job_1", tail = 10, yield_ms = 30000})` waits up to
+  30 seconds and returns the last ten lines without advancing the output cursor.
   Cancelling a wait leaves the job running. To wait for the first completion,
   use `wait({ids = {"job_1", "job_2"}})` and remove completed IDs from later waits.
 - `stop({id = "job_1"})` stops the process group.
@@ -465,8 +468,8 @@ Use `/jobs` for the list, `/job-output job_1` to print recent output or
 
 Each session tracks its own read position. Repeat `wait` to drain additional
 output, including after exit. Each response reads up to 20,000 bytes per stream.
-Use `tail` or literal `search` on one job for immediate inspection without moving
-the read position. The next model step reports completed tracked jobs once.
+Use `tail` or literal `search` on one job without moving the read position.
+Inspection is immediate unless you supply `yield_ms`. The next model step reports completed tracked jobs once.
 A successful inspection can report a failed command. Check its status and exit code.
 
 Local commands that can yield start under the job supervisor. Foreground

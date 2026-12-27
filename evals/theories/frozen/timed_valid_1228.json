@@ -1,0 +1,39 @@
+{
+  "id": "timed_valid_1228",
+  "title": "Honor explicit timed wait with non-consuming inspection, including delayed final",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "Honor explicit timed wait with non-consuming inspection, including delayed final verification on two fresh projects plus normal foreground control. TRIAL=local.",
+  "falsified_if": "Quality, verification, scope, activation or performance gate missed.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "json_quote",
+    "requests_charset",
+    "click_options"
+  ],
+  "deterministic_outcomes": [
+    "Mock tool declarations, actual model and effort, arithmetic control, all grades, independent regrades and manual command and final review."
+  ],
+  "efficiency_outcomes": [
+    "Proxy at $10/$1/$50 per million uncached/cached/output. Report wall time, calls, tokens and failures through final."
+  ],
+  "decision_rule": "timed_valid_1228/study.py seed 122813, 2 rounds, 16 launches, $5 between runs, 1200s. Stop on failure or invalidity. Adopt for timed inspection only if >=3/4 background treatment runs show explicit positive tail or search duration during active job, fewer wait calls, >=5% pooled background cost reduction, >=3/4 cheaper, both tasks cheaper, pooled time <=110% and each task <=120%. Require control behavior equivalent including no invented jobs, control cost/time <=120%, no protocol or verification failure. Require deterministic benefit on captured timed waits with no supervision loss. Tiny precedence fix, one eliminated turn meaningful."
+}

@@ -107,7 +107,7 @@ local native_tool_specs = {
 		yield_ms = { type = "integer", minimum = 0, description = "Initial wait in ms (default 5000)." },
 		timeout = { type = "integer", minimum = 1, description = "Optional hard limit in ms. Otherwise review at 2 min." },
 	}, { "command" }) },
-	wait = { "Wait up to 30s for id or first completion among ids. Returns status and new output. Repeat for more. Tail/search inspect immediately without advancing.", object_schema({
+	wait = { "Wait for id or first completion among ids. Returns status and new output. Repeat for more. Default 30s. Tail/search inspect without advancing, immediately unless yield_ms is specified.", object_schema({
 		id = { type = "string" }, ids = { type = "array", items = { type = "string" }, minItems = 1, maxItems = 10 },
 		yield_ms = { type = "integer", minimum = 0, description = "0 checks immediately." },
 		tail = { type = "integer", minimum = 1 }, search = { type = "string" },

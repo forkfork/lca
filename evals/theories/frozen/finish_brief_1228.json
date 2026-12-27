@@ -1,0 +1,38 @@
+{
+  "id": "finish_brief_1228",
+  "title": "Guide routine edit finals to two short sentences after verification, with except",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "Guide routine edit finals to two short sentences after verification, with exceptions. TRIAL=local adds instruction only. Unlike conditional finish no precommitted claims or control flow.",
+  "falsified_if": "Quality, verification, scope, activation or performance gate missed.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "click_options",
+    "requests_charset"
+  ],
+  "deterministic_outcomes": [
+    "Mock tool declarations, actual model and effort, arithmetic control, all grades, independent regrades and manual command and final review."
+  ],
+  "efficiency_outcomes": [
+    "Proxy at $10/$1/$50 per million uncached/cached/output. Report wall time, calls, tokens and failures through final."
+  ],
+  "decision_rule": "finish_brief_1228/study.py seed 122812, 1 rounds, 6 launches, $2 between runs, 600s. Stop on failure or invalidity. Screen elapsed >=4% lower pooled coding time, reduce final output tokens >=25% overall with both shorter, no >10% task time or >5% pooled cost penalty. One prompt line affects all coding turns. Require coherent change explanation, real red/green and meaningful verification report, no lost caveats or user detail. No adoption."
+}
