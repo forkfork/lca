@@ -215,7 +215,7 @@ local function request_body(request, credentials)
 	end
 	if request.tool_scope ~= "none" then
 		parts[#parts + 1] = '"tools":' .. json.encode(require("agent.tool_registry").native_tools()) .. ","
-		parts[#parts + 1] = '"tool_choice":"auto",'
+		parts[#parts + 1] = request.tool_choice == "none" and '"tool_choice":"none",' or '"tool_choice":"auto",'
 		parts[#parts + 1] = '"parallel_tool_calls":true,'
 	end
 	if request.reasoning_effort then

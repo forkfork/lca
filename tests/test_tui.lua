@@ -115,6 +115,112 @@ test("terminal lifecycle restores after injected failure", function()
 	if output:find(lcatui.ansi.leave_alt_screen, 1, true) then error("compact TUI emitted alternate-screen restore") end
 end)
 
+test("tools active clock advances between progress events and stops at completion", function()
+	local now = 100
+	local state = tui.State.new({ clock = function() return now end })
+	local app = tui.App.new({ state = state, backend = fake_backend({ width = 96 }) })
+	local args = { id = "job_1" }
+	state:tool_event(start("w", "wait", args))
+	now = 100.5
+	app:render()
+	assert_contains(app.renderer.previous:plain_line(8), "tools active · 0.5s")
+	now = 102
+	state:tool_event({ name = "wait", call_id = "w", phase = "progress", progress = { elapsed_ms = 2000 } })
+	for _, offset in ipairs({ 2.1, 2.5, 3.8 }) do
+		now = 100 + offset
+		app:render()
+		assert_eq(app.frame.displayed_phase, string.format("tools active · %.1fs", offset))
+	end
+	state:tool_event(finish("w", "wait", args, { summary = "done" }))
+	assert_eq(state:display_model_phase(110), "reviewing results")
+end)
+
+test("long foreground run uses one live row through completion or handoff", function()
+	for _, outcome in ipairs({ "done", "handoff", "timed out", "cancelled" }) do
+		local now = 100
+		local state = tui.State.new({ clock = function() return now end })
+		local app = tui.App.new({ state = state, backend = fake_backend({ width = 96 }), tool_stage = true })
+		local args = { command = "sleep 30 && printf '🐣'", yield_ms = 32000 }
+		local tool = state:tool_event(start("r", "run", args))
+		app:render()
+		assert_eq(app.frame.job_count, 0)
+		now = 120
+		state:tool_event({ name = "run", call_id = "r", phase = "progress",
+			progress = { elapsed_ms = 20000, output_bytes = 123, job_id = "job_2", timeout = 120000 } })
+		app:render()
+		local row = app.frame.job_rows[1]
+		assert_eq(#state:active_tools(), 1)
+		assert_eq(#app.staged_tools, 0)
+		assert_contains(app.renderer.previous:plain_line(6), "sleep 30")
+		assert_contains(app.renderer.previous:plain_line(6), "123 B")
+		assert_contains(app.renderer.previous:plain_line(6), "20s / 2m")
+		now = 130
+		if outcome == "cancelled" then
+			state:cancel()
+		elseif outcome == "handoff" then
+			state:tool_event(finish("r", "run", args, { job = { id = "job_2", status = "running", command = args.command } }))
+		else
+			state:tool_event(finish("r", "run", args, { summary = outcome == "done" and "exit 0" or "timed out after 30s", is_error = outcome ~= "done" }))
+		end
+		app:render()
+		assert_eq(#state:active_tools(), 0)
+		assert_eq(app.frame.job_count, 1)
+		assert_eq(app.frame.job_rows[1], row)
+		assert_contains(app.renderer.previous:plain_line(6), outcome == "handoff" and "running" or outcome)
+		assert_contains(app.renderer.previous:plain_line(6), "30s")
+	end
+end)
+
+test("background command stays visible and a failed exit never flashes success", function()
+	local now, width = 100, 96
+	local state = tui.State.new({ clock = function() return now end })
+	local app = tui.App.new({ state = state, backend = fake_backend(), tool_stage = true,
+		size_provider = function() return width, 24 end })
+	local args = { command = "ssh pi journalctl -t sshd --since yesterday" }
+	local job = { id = "job_17", command = args.command, status = "running", timeout = 120000 }
+	state:tool_event(start("a", "run", args))
+	now = 105
+	local tool = state:tool_event(finish("a", "run", args, { job = job, ui_state = "deferred" }))
+	assert_eq(tool.status, "running")
+	app.editor:set("still typing")
+	app:render()
+	assert_contains(app.renderer.previous:plain_line(6), "ssh pi")
+	assert_contains(app.renderer.previous:plain_line(6), "5s / 2m")
+	assert_contains(app.renderer.previous:plain_line(9), "1 running")
+	width, now = 40, 115
+	app:render()
+	assert_contains(app.renderer.previous:plain_line(6), "running")
+	assert_contains(app.renderer.previous:plain_line(8), "still typing")
+	job.status, job.exit_code = "exited", 7
+	local waited = state:tool_event(finish("b", "wait", { id = job.id }, { is_error = false, job = job }))
+	assert_eq(tool.status, "error")
+	assert_eq(waited.status, "error")
+	for _, stream in ipairs(state.streams) do assert(stream.kind ~= "success") end
+	app:render()
+	assert_contains(app.renderer.previous:plain_line(6), "exit 7")
+	assert_contains(app.renderer.previous:plain_line(6), "15s")
+	now = 131
+	app:render()
+	assert_eq(app.renderer.previous.height, 8)
+	assert_contains(app.renderer.previous:plain_line(7), "still typing")
+end)
+
+test("job rows align and stay bounded with mixed outcomes", function()
+	local app = tui.App.new({ backend = fake_backend({width = 96}), state = tui.State.new({clock=function() return 22 end}) })
+	for i, status in ipairs({ "running", "timed_out", "stopped", "exited" }) do
+		local job = { id = "job_" .. i, status = status, command = "make test", exit_code = 0 }
+		app.state:tool_event(finish(tostring(i), "run", {}, { job = job }))
+	end
+	app:render()
+	local screen = app.renderer.previous
+	assert_eq(screen.height, 11)
+	assert_contains(screen:plain_line(6), "running")
+	assert_contains(screen:plain_line(7), "timed out")
+	assert_contains(screen:plain_line(8), "stopped")
+	assert_contains(screen:plain_line(8), "+1")
+	assert_eq(app.state.job_rows.job_4.state, "ok")
+end)
+
 test("long input wraps, follows editing, and shrinks after submission", function()
 	local width = 40
 	local app = tui.App.new({ backend = fake_backend(), size_provider = function() return width, 24 end })

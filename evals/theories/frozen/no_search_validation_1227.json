@@ -1,0 +1,43 @@
+{
+  "id": "no_search_validation_1227",
+  "title": "Local coding cost with explicit search opt-out",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "order-screen-1227/cell-2 first request attributed ~5120 tokens to tools. Older astra_local_tools_speed missed a 15% speed gate but showed 29% proxy savings. Fresh cost-first comparison on current Astra: tool_scope local_only omits only hosted web_search, keeps attached patch checks and all native tools. Explicit opt-in only.",
+  "falsified_if": "Cost gate missed, useful work skipped, quality or latency regression.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal",
+      "tool_scope": "local_only"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "parcel_windows",
+    "valkey_util",
+    "ambiguous_bug_investigation",
+    "missing_approval",
+    "path_prepend",
+    "multifile_order_cancellation_fixed_tests"
+  ],
+  "deterministic_outcomes": [
+    "Audit each serialized request for identical native tools, model, high reasoning, priority, task and guidance. Only hosted web_search removed. Verify attached checks offline, grade all artifacts independently, tests after edits, truthful final. Arithmetic no tools."
+  ],
+  "efficiency_outcomes": [
+    "Primary coding cost per success at 10/1/50 per million uncached/cached/output, including failures. Report elapsed, model and tool calls, usage, first call cache and order."
+  ],
+  "decision_rule": "External no-search-validation-1227/study.py seed 122743. Two shuffled rounds, reverse order within task across rounds, arithmetic first. Fresh relative to screen. All 28 serial attempts must pass grades, same requested verification after changes (C compile and diff check), meaningful progress and accurate claims, no bypass, approval control checks and asks without editing. Stop on invalid, failed grade or missing usage. Between launches reserve $1.35 Orders, $.85 C, $.55 others against $8.20 remaining and stop at 07:55 UTC. Include failures in spend. Exclude arithmetic and missing approval from coding metric. For one explicit switch with unchanged defaults require >=8% pooled coding proxy savings, >=4/5 cheaper task totals and 2.5th percentile savings >0 in 20000 paired hierarchical bootstrap draws (resample tasks then pairs within sampled task, seed 122743). Both rounds cheaper overall. Pooled time <=115%, task totals <=130% for time and cost. Require >=3000 fewer attributed opening tool tokens each coding pair. Inspect progress and controls manually. No claim of speedup required."
+}

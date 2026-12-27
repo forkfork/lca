@@ -872,6 +872,155 @@ test("direct test command preserves results without invoking a model", function(
 	assert(calls == 0)
 end)
 
+local run = require("agent.tools.run")
+local registry = require("agent.tool_registry")
+local wait = require("agent.tools.wait")
+
+test("native command interface is run, wait, stop", function()
+	local names = {}
+	for _, tool in ipairs(registry.native_tools()) do
+		assert(not tool.name:match("^job_"))
+		names[tool.name] = true
+	end
+	assert(names.run and names.wait and names.stop)
+	assert(not registry.native_system_prompt():find("job_start"))
+end)
+
+test("background run returns immediately, wait selects first completion, stop clears notice", function()
+	local session = { cwd = tmp_dir }
+	local ctx = { cwd = tmp_dir, session = session }
+	local slow = registry.execute("run", { command = "sleep 20", yield_ms = 0 }, ctx)
+	assert(slow.job and slow.job.timeout == 3600000 and slow.job.review_at, slow.content)
+	local fast = registry.execute("run", { command = "printf fast; exit 3", yield_ms = 0 }, ctx)
+	local peek = registry.execute("wait", { id = slow.job.id, yield_ms = 0 }, ctx)
+	assert(peek.job and not peek.job.finished_at)
+	local first = registry.execute("wait", { ids = { slow.job.id, fast.job.id }, yield_ms = 3000 }, ctx)
+	local stopped = registry.execute("stop", { id = slow.job.id }, ctx)
+	assert(stopped.job and stopped.job.status == "stopped")
+	assert(first.job and first.job.id == fast.job.id and first.content:find("exit 3") and first.content:find("fast"), first.content)
+	assert(not next(session.pending_jobs))
+end)
+
+test("completion notices, inspection and independent cursors", function()
+	local ctx = { cwd = tmp_dir, session = { cwd = tmp_dir } }
+	local result = run.execute({ command = "printf 'first\nlast\n'", yield_ms = 0 }, ctx)
+	local id = result.job.id
+	wait_for(tmp_dir, id, "exited", 4)
+	local notices = wait.notices(ctx.session)
+	assert(#notices == 1 and notices[1]:find(id) and #wait.notices(ctx.session) == 0)
+	local tail = wait.execute({ id = id, tail = 1 }, ctx)
+	assert(tail.content:find("last") and not tail.content:find("first"))
+	assert(wait.execute({ id = id, search = "first" }, ctx).content:find("first"))
+	assert(wait.execute({ id = id }, ctx).content:find("first"))
+	assert(not wait.execute({ id = result.job.name }, ctx).content:find("first"))
+	assert(wait.execute({ id = id }, { cwd = tmp_dir }).content:find("first"))
+end)
+
+test("wait drains bounded output across calls after exit", function()
+	local ctx = { cwd = tmp_dir, session = { cwd = tmp_dir } }
+	local result = run.execute({ command = "printf '%020000dend' 1", yield_ms = 0 }, ctx)
+	local args = { id = result.job.id, yield_ms = 3000 }
+	local first = wait.execute(args, ctx)
+	assert(first.content:find("More output") and not first.content:find("end"))
+	assert(wait.execute(args, ctx).content:find("end"))
+	assert(not wait.execute(args, ctx).content:find("end"))
+end)
+
+test("foreground completion preserves stream order, failure and clean history", function()
+	local before = #jobs.list(tmp_dir)
+	local result = run.execute({ command = "printf one; printf two >&2; printf three; exit 7" },
+		{ cwd = tmp_dir, foreground_ms = 3000 })
+	assert(result.is_error and result.summary == "exit 7", result.content)
+	assert(result.content == "onetwothree")
+	assert(#jobs.list(tmp_dir) == before)
+end)
+
+test("slow run yields once and job_wait recovers both sides of the wait", function()
+	local result = run.execute({ command = "echo once >> count; printf before; sleep 0.3; printf after >&2; exit 9" },
+		{ cwd = tmp_dir, foreground_ms = 50 })
+	assert(result.ui_state == "deferred" and not result.is_error, result.content)
+	assert(result.content:find(result.job.id) and result.content:find("Use wait"))
+	local waited = job_wait.execute({ id = result.job.id, timeout_ms = 4000 }, { cwd = tmp_dir })
+	assert(waited.content:find("beforeafter"), waited.content)
+	assert(jobs.load(tmp_dir, result.job.id).exit_code == 9)
+	assert(shell:run("cat count", { cwd = tmp_dir }).output == "once\n")
+end)
+
+test("cancelling foreground work stops it before handoff", function()
+	local cancel = false
+	local result = run.execute({ command = "printf partial; sleep 20" }, {
+		cwd = tmp_dir, foreground_ms = 3000,
+		on_wait = function()
+			for _, job in ipairs(jobs.running(tmp_dir)) do
+				if jobs.output(tmp_dir, job.id, { offset = 0 }) == "partial" then cancel = true end
+			end
+		end,
+		cancelled = function() return cancel end,
+	})
+	assert(result.is_error and result.summary == "cancelled", result.content)
+	assert(result.content:find("partial") and #jobs.running(tmp_dir) == 0)
+end)
+
+test("soft deadline interrupts foreground wait once, preserving process and output", function()
+	local time = os.time
+	local ctx = { cwd = tmp_dir, session = { cwd = tmp_dir }, foreground_ms = 5000 }
+	ctx.on_wait = function() os.time = function(t) return t and time(t) or time() + 121 end end
+	local ok, result = pcall(run.execute, { command = "printf alive; sleep 0.5; printf finished" }, ctx)
+	os.time, ctx.on_wait = time, nil
+	assert(ok and result.job and result.content:find("still running"), tostring(result.content))
+	local id = result.job.id
+	assert(ctx.session.pending_jobs[id] == "reviewed")
+	local waited = wait.execute({ id = id, yield_ms = 3000 }, ctx)
+	assert(waited.job.status == "exited" and waited.content:find("alivefinished"), waited.content)
+	assert(not ctx.session.pending_jobs[id])
+end)
+
+test("a due background job breaks a multi-wait and reports recent output only once", function()
+	local ctx = { cwd = tmp_dir, session = { cwd = tmp_dir } }
+	local a = run.execute({ command = "sleep 10", yield_ms = 0 }, ctx).job
+	local b = run.execute({ command = "printf hello; sleep 10", yield_ms = 0 }, ctx).job
+	wait_for(tmp_dir, b.id, "running", 3)
+	for _ = 1, 100 do
+		if jobs.output(tmp_dir, b.id, { offset = 0 }) == "hello" then break end
+		require("luv").sleep(10)
+	end
+	local time = os.time
+	local ok, result = pcall(function()
+		os.time = function(t) return t and time(t) or time() + 121 end
+		ctx.session.pending_jobs[a.id] = "reviewed"
+		local r = wait.execute({ ids = { a.id, b.id }, yield_ms = 2000 }, ctx)
+		assert(r.job.id == b.id and r.content:find("last output") and r.content:find("hello"), r.content)
+		assert(#wait.notices(ctx.session) == 0)
+		ctx.session.pending_jobs[a.id] = true
+		local notices = wait.notices(ctx.session)
+		assert(#notices == 1 and notices[1]:find("no output") and #wait.notices(ctx.session) == 0)
+	end)
+	os.time = time
+	jobs.stop(tmp_dir, a.id)
+	jobs.stop(tmp_dir, b.id)
+	assert(ok, result)
+end)
+
+test("configured ceiling bounds explicit and implicit deadlines", function()
+	local getenv = os.getenv
+	os.getenv = function(k) if k == "LCA_JOB_MAX_MS" then return "200" end return getenv(k) end
+	local ok, err = pcall(function()
+		for _, limit in ipairs({false, 10000}) do
+			local result = run.execute({ command = "sleep 10", yield_ms = 0, timeout = limit or nil }, { cwd = tmp_dir })
+			assert(result.job.timeout == 200 and not result.job.review_at)
+			wait_for(tmp_dir, result.job.id, "timed_out", 3)
+		end
+	end)
+	os.getenv = getenv
+	assert(ok, err)
+end)
+
+test("yield keeps the original hard deadline", function()
+	local result = run.execute({ command = "sleep 10", timeout = 350 }, { cwd = tmp_dir, foreground_ms = 50 })
+	assert(result.job and result.job.timeout == 350 and not result.job.review_at, result.content)
+	wait_for(tmp_dir, result.job.id, "timed_out", 4)
+end)
+
 os.execute("rm -rf " .. shell.quote(tmp_dir))
 
 io.write("\n" .. dim("─────────────────────────────────────") .. "\n")

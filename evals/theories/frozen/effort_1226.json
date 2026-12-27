@@ -1,0 +1,39 @@
+{
+  "id": "effort_1226",
+  "title": "Low opening and post-check reasoning with high intermediate effort",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "natural-focus-1226/cell-6/transcript.log.jsonl calls 1:1 and 1:4 were inspection and reporting. Shortening these model phases may improve verified completion time without reducing reasoning after failed tests.",
+  "falsified_if": "Incorrect result, missing activation, or insufficient latency improvement under the cost and task limits.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "adaptive",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "requests_charset",
+    "json_quote"
+  ],
+  "deterministic_outcomes": [
+    "All external grades pass including scope, hidden tests, regressions on original and patched code, requested verification and correct simple response. No false success claims. Regrade each workspace.",
+    "Audit every serialized effort against original request and independent trace of automatic verification successes, identical tool list, high priority Astra and prompt."
+  ],
+  "efficiency_outcomes": [
+    "Primary summed coding elapsed across paired cells. Also report per-task time, model and tool calls, input cached and uncached, output, opening and last request durations, USD proxy 10/1/50 per million uncached/cached/output including failures."
+  ],
+  "decision_rule": "Frozen external effort-1226/study.py, seed 122623. Two shuffled arms per task, simple pair first, two shuffled coding pairs, six serial launches. Manifest pins engine, graders, fixtures and prompts. LCA_TRIAL_EFFORT=0 always high, 1 low on opening and only the next request after an error-free complete batch with attached exit 0, otherwise high. No other changes. Stop on failed grade, protocol error, missing usage, 420 seconds or $2.50 proxy between launches. Advance only if all checks pass, both adaptive coding cells actually use both levels and at least one post-check low occurs, summed coding elapsed drops >=10% (material for these short jobs), neither task slows >10%, pooled coding cost <=110%, no extra aggregate coding model calls. A positive screen only justifies fresh validation."
+}

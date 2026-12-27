@@ -269,7 +269,7 @@ local function materialize_citations(text, output_items)
 	return text
 end
 
-local function input_json(messages, pair_closure, guidance)
+local function input_json(messages, pair_closure, guidance, checkpoint)
 	local items = {}
 	if guidance then
 		items[1] = { role = "developer", content = { { type = "input_text", text = guidance } } }
@@ -344,6 +344,9 @@ local function input_json(messages, pair_closure, guidance)
 	if pair_closure and (dropped_calls > 0 or dropped_outputs > 0) then
 		debug_log("[codex] repaired native history pair closure dropped_calls=%d dropped_outputs=%d", dropped_calls, dropped_outputs)
 	end
+	if checkpoint then
+		items[#items + 1] = { role = "developer", content = { { type = "input_text", text = checkpoint } } }
+	end
 	return json.encode(items)
 end
 
@@ -359,7 +362,7 @@ local function request_body(request)
 		'"store":false,',
 		'"stream":true,',
 		'"instructions":' .. json.string(intro or prompt) .. ",",
-		'"input":' .. input_json(request.messages or {}, request.native_tool_pair_closure ~= false, guidance) .. ",",
+		'"input":' .. input_json(request.messages or {}, request.native_tool_pair_closure ~= false, guidance, request.checkpoint_instruction) .. ",",
 		'"text":{"verbosity":"low"},',
 	}
 	local tools
@@ -374,7 +377,8 @@ local function request_body(request)
 	end
 	if tools then
 		parts[#parts + 1] = '"tools":' .. json.encode(tools) .. ","
-		parts[#parts + 1] = '"tool_choice":"auto",'
+		parts[#parts + 1] = (request.tool_choice == "none" or request.checkpoint_instruction)
+			and '"tool_choice":"none",' or '"tool_choice":"auto",'
 		parts[#parts + 1] = '"parallel_tool_calls":true,'
 	end
 	if request_prompt_cache_key and request_prompt_cache_key ~= "" then

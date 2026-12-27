@@ -30,6 +30,20 @@ Every objective requires independent correctness, actual activation, protocol
 validity and the requested verification. A missing measurement or inactive
 treatment cannot count as a tie. Keep failed attempts in the accounting.
 
+For efficiency, justify the smallest worthwhile gain in the registration.
+Estimate the time or cost saved per typical task and how often the change
+applies. Weigh that against new branches, state, dependencies, changes to
+user choices, failure modes and ease of rollback. A few lines can still
+change the meaning of an explicit user setting.
+
+A repeatable 3% gain on a frequent operation may be worth a small, reversible
+change. Pick a threshold for the task at hand. When expected gains are small
+relative to normal variation, predeclare what signal merits replication and
+how repeated pairs will distinguish a real benefit from noise. Check whether
+the affected steps improved, especially when total time and those steps move
+in opposite directions. A missed gate stays a miss. If the trade-off warrants
+another look, record why and register a fresh comparison.
+
 For simplification, record the before and after contract for the model, user
 and maintainer. Count concrete obligations, branches or states where useful.
 Describe new exceptions, shifted work, compatibility costs and lost diagnostics.

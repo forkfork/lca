@@ -34,7 +34,7 @@ function supervisor.main(argv)
 			local pid_or_err
 			handle, pid_or_err = uv.spawn("sh", {
 				args = { "-c", job.command }, cwd = job.cwd, detached = true,
-				stdio = { nil, stdout_fd, stderr_fd },
+				stdio = { nil, stdout_fd, job.combined and stdout_fd or stderr_fd },
 			}, function(code, signal)
 				done, exit_signal = true, signal
 				exit_code = signal and signal > 0 and (128 + signal) or code

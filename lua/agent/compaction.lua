@@ -123,18 +123,28 @@ local function recent_turn_ast_block(session)
 	}, "\n")
 end
 
-local function build_summary_prompt(messages_to_summarize, previous_summary, session)
-	local conversation_text = serialize_messages(messages_to_summarize)
+local function build_summary_prompt(messages_to_summarize, previous_summary, session, replay)
+	local conversation_text = replay and "Use the preceding conversation." or serialize_messages(messages_to_summarize)
 
 	local prompt_text = "<conversation>\n" .. conversation_text .. "\n</conversation>\n\n"
 	local operational = operational_state.render(session or {})
 	if operational ~= "" then prompt_text = prompt_text .. operational .. "\n\n" end
+	if type(session) == "table" and type(session.goal) == "table" then
+		local goal_block = require("agent.goal").compaction_block(session.goal)
+		if goal_block then
+			prompt_text = prompt_text .. goal_block .. "\n\n"
+		end
+	end
 	local ast_block = recent_turn_ast_block(session)
 	if ast_block then
 		prompt_text = prompt_text .. ast_block .. "\n\n"
 	end
 	if previous_summary then
 		prompt_text = prompt_text .. "<previous-summary>\n" .. previous_summary .. "\n</previous-summary>\n\n"
+	end
+	if replay then
+		prompt_text = prompt_text .. [[Write a compact handoff. Record the goal, constraints, completed work, decisions, evidence and next steps. Merge prior context, omit empty sections and avoid repeating facts. For simple handoffs aim for 120 words. Preserve required details even when longer.]]
+	elseif previous_summary then
 		prompt_text = prompt_text .. update_prompt(messages_to_summarize)
 	else
 		prompt_text = prompt_text .. SUMMARIZATION_PROMPT
@@ -593,7 +603,16 @@ function serialize_messages(messages)
 end
 
 function compaction.generate_summary(messages_to_summarize, previous_summary, session)
-	local prompt_text = build_summary_prompt(messages_to_summarize, previous_summary, session)
+	-- Reuse the cached conversation prefix for large checkpoints. The Codex
+	-- provider appends the summary instruction and disables tool execution.
+	local replay = session.model == "gpt-6.3-astra" and session.get_system_prompt and not session.tool_scope
+		and compaction.estimate_total(messages_to_summarize) >= 12000
+	local prompt_text = build_summary_prompt(messages_to_summarize, previous_summary, session, replay)
+	local messages = {}
+	if replay then
+		for i, message in ipairs(messages_to_summarize) do messages[i] = message end
+	end
+	messages[#messages + 1] = { role = "user", text = prompt_text }
 
 	local provider = providers.load(session.credentials_path)
 	local response = require("agent.core").complete_logged(provider, {
@@ -602,10 +621,14 @@ function compaction.generate_summary(messages_to_summarize, previous_summary, se
 		model = session.model,
 		reasoning_effort = session.reasoning_effort,
 		service_tier = session.service_tier,
-		system_prompt = SUMMARIZATION_SYSTEM_PROMPT,
-		messages = {
-			{ role = "user", text = prompt_text },
-		},
+		system_prompt = replay and session:get_system_prompt() or SUMMARIZATION_SYSTEM_PROMPT,
+		messages = messages,
+		-- Flattened summaries also need to disable provider-hosted tools.
+		tool_choice = "none",
+		checkpoint_instruction = replay and SUMMARIZATION_SYSTEM_PROMPT or nil,
+		developer_guidance = replay,
+		tool_scope = session.tool_scope,
+		native_tool_pair_closure = session.native_tool_pair_closure,
 	})
 
 	return response.text
@@ -672,11 +695,19 @@ function compaction.compact(session, opts)
 
 	local operational = operational_state.checkpoint(session)
 	session.operational_checkpoint_pending = nil
+	local goal_anchor = ""
+	if type(session.goal) == "table" then
+		local goal_mod = require("agent.goal")
+		if goal_mod.is_active(session.goal) then
+			goal_anchor = "\n\n" .. goal_mod.guidance(session.goal)
+		end
+	end
 	session.messages = {}
 	session.messages[1] = {
 		role = "user",
 		text = "[Context from previous conversation]\n\n" .. summary
-			.. (operational ~= "" and "\n\n" .. operational or ""),
+			.. (operational ~= "" and "\n\n" .. operational or "")
+			.. goal_anchor,
 	}
 	session.messages[2] = {
 		role = "assistant",

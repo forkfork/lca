@@ -10,8 +10,9 @@ function job_stop.execute(args, context)
 	if not job then
 		return { is_error = true, content = err, summary = "stop failed" }
 	end
+	require("agent.tools.wait").track(context.session, job)
 	return {
-		is_error = false,
+		is_error = false, job = job,
 		content = "stopped " .. tostring(job.id) .. "\nstatus: " .. tostring(job.status),
 		summary = tostring(job.status),
 	}

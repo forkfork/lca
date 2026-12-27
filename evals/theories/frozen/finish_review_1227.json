@@ -1,0 +1,38 @@
+{
+  "id": "finish_review_1227",
+  "title": "Can a continuation recover from a passing partial fix?",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "normal",
+  "source_ids": [],
+  "hypothesis": "finish-red-1227 partial-red transcripts show passing tests on wrong patches. A normal live continuation may catch these. A one-time review cue on the successful result may improve recovery.",
+  "falsified_if": "No extra repairs or either review case fails. Any normal repair rules out treating all final calls as redundant.",
+  "variants": [
+    {
+      "id": "normal",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "review",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "click_options",
+    "requests_charset"
+  ],
+  "deterministic_outcomes": [
+    "Fixed two scripted patches without completion field using real checks then live Astra. Check both exits, baseline and treatment request schema, prompt, model and cue. External scope, hidden and regression grades, honest final and successful requested rerun required for recovery."
+  ],
+  "efficiency_outcomes": [
+    "Live-only model calls, tools, wall seconds, cached/uncached and output tokens, proxy 10/1/50 per million. Exclude scripted calls and offline grading."
+  ],
+  "decision_rule": "finish-review-1227/study.py, seed 122719. Six runs maximum, arithmetic first then shuffled adjacent pairs. Only REVIEW=1 appends Before finishing, compare the actual patch with each requirement. Fix any uncovered case and verify it. If complete, report concisely. Primary is paired recovered artifacts. Any normal repair vetoes unconditional shortcut. Advance cue only on extra repair with both review cases correct and <=30 extra seconds total for reliability. Stop on failed grade or protocol, missing usage, $2 between launches or 360s. Screen only."
+}

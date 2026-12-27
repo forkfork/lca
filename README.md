@@ -330,6 +330,13 @@ lca run "add the feature" --reasoning low
 lca repl
 ```
 
+For self-contained work, use `lca run "Fix the parser" --no-web-search`
+or start an interactive session with `lca --no-web-search`. This omits
+Codex hosted search from each request to reduce input cost. The setting
+persists when you resume that session. Local tools, patch checks and MCP
+remain available. Shell and MCP tools can still access the network.
+Leave the flag off for tasks that may need hosted search.
+
 Ask for a fix in ordinary language. When the model knows a fast local check,
 it can attach the command to the last patch and see the result with the edit.
 No setup is needed. The model can also run tests separately. If the right
@@ -361,6 +368,7 @@ archived under `.lca-sessions/`. Resuming keeps the launch model and credentials
 
 | Control | Purpose |
 | --- | --- |
+| `/goal <objective>` | Run a durable local goal across turns until verified (`status`, `pause`, `resume`, `stop`, `clear`, `--turns`, `--minutes`, `--tokens`, `--check`) |
 | `/help`, `/status` | Commands and current session state |
 | `/reasoning` | Reasoning settings |
 | `/resume`, `/clear`, `/exit` | Manage the conversation |
@@ -375,6 +383,34 @@ Tool inspection retains bounded argument/result previews: all active tools and
 After each turn, the summary reports work time, context usage, changed files,
 verification results, and prompt-cache share when available.
 
+### Experimental source outlines
+
+Start with `LCA_INDEX=1 lca` to give the model an optional `index` tool.
+For example, ask it to index `lua/agent/tui_effects.lua` with the filter
+`render` and read the relevant line ranges. Filters are case-insensitive
+substrings. The tool returns about 6 KB at most and marks omitted matches.
+
+Python outlines include imports, classes, methods, functions and simple
+assignments. Lua outlines cover common named functions and methods.
+Anonymous callbacks and unusual declarations can be missing. Use grep
+for those. Files must be UTF-8 source up to 1 MiB. The workspace needs
+Python 3.9+ and, for Lua files, `luac5.5`. Neither parser runs the source.
+
+For C files and headers, install the optional Tree-sitter wheels in the
+workspace environment with the same Python interpreter used by LCA.
+
+```bash
+uv pip install --python python3 --only-binary :all: \
+  --target "$HOME/.local/share/lca/index-c-v1" \
+  tree-sitter==0.25.2 tree-sitter-c==0.24.1
+```
+
+C outlines include functions, prototypes, typedefs, named structs, unions,
+enums and function-like macros. Large outlines switch to names and ranges
+when that fits more symbols. Filter by name to recover signatures. Both
+branches of conditional compilation can appear. The parser does not expand
+macros or resolve includes. Check partial results against source.
+
 ### Run your tests directly
 
 Use `/test make test` to run a command without a model request or adding its output
@@ -388,10 +424,50 @@ The command waits for completion or cancellation, with no automatic timeout.
 
 ### Durable command jobs
 
-The agent uses `job_start` for long-running commands. Job metadata and complete
-stdout/stderr logs live under `.lca/jobs` in the caller's project, even when the
-command runs in another directory. Tool responses abbreviate the command; the
-full command remains in `job.json`.
+The model uses three command tools.
+
+- `run({command = "make test"})` waits up to five seconds, then returns a job ID
+  if the command is still running. Set `yield_ms` to change the initial wait.
+- `run({command = "make serve", yield_ms = 0})` starts immediately in the
+  background. The same review and time limits apply to both forms.
+- `wait({id = "job_1"})` returns status, exit code when available, and new output.
+  It waits up to 30 seconds by default. Use `yield_ms = 0` to check immediately.
+  Cancelling a wait leaves the job running. To wait for the first completion,
+  use `wait({ids = {"job_1", "job_2"}})` and remove completed IDs from later waits.
+- `stop({id = "job_1"})` stops the process group.
+
+By default, a local command still running after two minutes gets a one-time
+review. LCA returns early from an active wait or notifies the model on its next
+step, reporting output size and time since the last write. The process keeps
+running while the model decides whether to wait, inspect output or stop it.
+The review does not wake an idle session.
+
+An explicit `timeout` in milliseconds sets a hard deadline instead of the review.
+A one-hour safety ceiling applies to model-launched local commands, including
+background commands and longer explicit timeouts. Set `LCA_JOB_MAX_MS` to a
+positive integer in milliseconds to change that ceiling for new commands.
+For example, `LCA_JOB_MAX_MS=7200000 lca` allows up to two hours. Automatic
+verification and custom executors keep their synchronous timeouts.
+
+The terminal shows up to three command rows above the input. Long foreground
+commands appear on the first progress update and keep their row if they move
+into the background. Each row shows the command, status, elapsed time and,
+where space allows, output size and the hard deadline.
+Press Ctrl-T to inspect recent output, Tab to switch tools and Ctrl-T to close.
+Use `/jobs` for the list, `/job-output job_1` to print recent output or
+`/job-stop job_1` to stop a command.
+
+Each session tracks its own read position. Repeat `wait` to drain additional
+output, including after exit. Each response reads up to 20,000 bytes per stream.
+Use `tail` or literal `search` on one job for immediate inspection without moving
+the read position. The next model step reports completed tracked jobs once.
+A successful inspection can report a failed command. Check its status and exit code.
+
+Local commands that can yield start under the job supervisor. Foreground
+completion removes the temporary job record. Background metadata and logs live
+under `.lca/jobs` in the caller's project, even when `cwd` selects another directory.
+`run` combines stdout and stderr in the stdout log. Existing jobs with separate
+streams remain readable. Automatic verification still waits for an exit status.
 
 New jobs also get a persistent silly name, such as `pending-a-vibe-1` or
 `approved-ish-2`. Names rotate through curated phrases; the store's job sequence
@@ -400,28 +476,6 @@ job tools' `id` field and slash commands (for example, `/job pending-a-vibe-1`).
 Names are saved, not regenerated on reload. Existing unnamed jobs keep working
 by ID, and job directories continue to use the original IDs. Names are scoped
 to the project job store, not globally unique.
-
-`job_wait` waits up to 30 seconds by default and returns early when the job
-finishes. The UI remains responsive, and cancelling a wait leaves the job running.
-Set `timeout_ms` to override the wait deadline, or to `0` for an immediate check;
-this is separate from the command timeout supplied to `job_start`.
-
-By default, waits return up to 20,000 bytes from each stream, starting at byte 0.
-Pass the returned `stdout_offset` and `stderr_offset` into the next wait to read
-only new output. Offsets are explicit, so separate readers do not consume each
-other's output. A stream's `_more: true` flag means more bytes were available at
-read time; continue draining even after the job exits. Explicit `tail` selects
-recent lines instead of cursor reads. `job_output` also supports tail, search,
-and byte-offset inspection, and includes the observed job status and exit code.
-Tail reads also cap each stream at 20,000 bytes, keeping its end and marking a
-byte-truncated tail with `[earlier output omitted]`; full logs remain on disk.
-An empty read with `_more: false` on a running job only means the stream is
-currently drained; reuse its cursor after more output arrives. Offsets beyond
-the current stream size return an error instead of skipping future output.
-
-A wait deadline can return a still-running job. Treat terminal status and exit
-code, together with the output, as completion evidence; a tool call succeeding
-only means the job was inspected successfully.
 
 Job-store updates use OS-managed locks, released automatically if a writer dies.
 Stopping during startup either prevents the command from launching or targets its

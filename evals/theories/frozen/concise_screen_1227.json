@@ -1,0 +1,38 @@
+{
+  "id": "concise_screen_1227",
+  "title": "Reduce recurring instructions while keeping explicit operating rules",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "order-screen-1227/cell-2 opener cached 3840 with 7408 input. The old Focused profile lost batching on large work. LCA_CONCISE=1 uses concise standing text retaining explicit dependencies, multi-hunk, progress, approval and verification rules, keeping all native tools. Fewer static tokens may lower total cost without adding steps.",
+  "falsified_if": "Failure, absent activation, no saving or added operational burden.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "concise",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "multi_location_edit",
+    "existing_codebase_edit"
+  ],
+  "deterministic_outcomes": [
+    "Audit every serialized schema, original prompt and profile, model and tier. Actual verification after edits, independent grades including scope, credible progress and truthful final. Arithmetic no tools."
+  ],
+  "efficiency_outcomes": [
+    "Primary coding cost per success at 10/1/50 per million uncached/cached/output, including failures. Report elapsed, model and tool calls, usage, first call cache and order."
+  ],
+  "decision_rule": "External concise-screen-1227/study.py seed 122741, arithmetic first, opposite coding orders. Six launches maximum. Stop on invalid protocol, failed grade, missing usage, $1.50 between launches or 360 seconds. Further validation only for >=4% pooled coding proxy reduction, no more than one extra coding call, pooled coding elapsed <=115%, each coding cost and time <=125%, active profile saves >=500 input tokens on openers. Lower signal sufficient to validate reversible text simplification with no new runtime branches."
+}

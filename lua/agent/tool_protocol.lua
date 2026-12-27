@@ -316,10 +316,20 @@ function protocol.tool_result_message(name, result, args)
 			header = header .. ' pattern="' .. args.pattern .. '"'
 		end
 	end
+	local content = result.content
+	-- Keep display labels in the UI, but send the contiguous range once to the model.
+	if name == "read" and not result.is_error then
+		local start = content:match("^(%d+): ")
+		if start then
+			local raw, count = ("\n" .. content):gsub("\n%d+: ", "\n")
+			header = header .. ' lines="' .. start .. '-' .. (tonumber(start) + count - 1) .. '"'
+			content = raw:sub(2)
+		end
+	end
 	header = header .. ">"
 	return table.concat({
 		header,
-		result.content,
+		content,
 		"</tool_result>",
 	}, "\n")
 end

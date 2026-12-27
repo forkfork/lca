@@ -1,0 +1,37 @@
+{
+  "id": "finish_red_1227",
+  "title": "Offline conditional finish counterexamples",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "original",
+  "source_ids": [],
+  "hypothesis": "finish-1227/check2-finish-click_options prematurely finished after unrelated edits. Require preceding failed verbose suite with matching names and command on another file.",
+  "falsified_if": "Any premature finish or lost positive.",
+  "variants": [
+    {
+      "id": "original",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "red",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "click_options",
+    "requests_charset"
+  ],
+  "deterministic_outcomes": [
+    "Run real core and tools with scripted responses on both fixtures, grade independently. Correct must finish, partial, unrelated, changed command, missing requested explanation and failure must fall back. Audit check exits and calls."
+  ],
+  "efficiency_outcomes": [
+    "Scripted calls only. No live latency or cost inference."
+  ],
+  "decision_rule": "Offline deterministic 24 replays in replay.py order, no sampling or API cost, 120s limit. ARM=original bypasses red gate. Drop on any unsafe completion, otherwise validate further. Live fixture graders checked in finish-1227/grades2.log. No adoption."
+}

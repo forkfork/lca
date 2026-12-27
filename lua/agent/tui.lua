@@ -2,7 +2,9 @@ local commands = require("agent.commands")
 local compaction = require("agent.compaction")
 local context_limits = require("agent.context_limits")
 local core = require("agent.core")
+local goal = require("agent.goal")
 local jobs = require("agent.jobs")
+local job_panel = require("agent.ui.jobs")
 local protocol = require("agent.tool_protocol")
 local session_module = require("agent.session")
 local tui_effects = require("agent.tui_effects")
@@ -152,6 +154,7 @@ function State.new(opts)
 		plan = nil,
 		tools = {},
 		tools_by_id = {},
+		job_rows = {},
 		tool_queues = {},
 		tool_sequence = 0,
 		streams = {},
@@ -394,6 +397,7 @@ function State:_finish_streams(tool, event)
 		if stream.tool == tool and not stream.duration then stream.duration = stream.age + 0.35 end
 	end
 	local args, result = event.args or {}, event.result or {}
+	if result.job or tool.job_id then return end
 	local name, path = tostring(event.name), basename(args.path)
 	local failed = result.is_error == true
 	local filename = result_filename(name, args, result)
@@ -570,6 +574,15 @@ function State:model_activity(activity)
 end
 
 function State:display_model_phase(now)
+	-- Progress events report output, but the frame clock owns elapsed time.
+	if self.mode == "tools" then
+		for _, tool in ipairs(self.tools) do
+			if tool.status == "active" then
+				local elapsed = math.max(0, (now or self.clock()) - tool.started_at)
+				return string.format("tools active · %.1fs", elapsed)
+			end
+		end
+	end
 	if self.mode ~= "composing" or not self.web_search_started_at then return self.model_phase end
 	return self:_web_search_label(now)
 end
@@ -580,7 +593,7 @@ function State:_prune_tools()
 	local completed = 0
 	for index = #self.tools, 1, -1 do
 		local tool = self.tools[index]
-		if tool.status ~= "active" then
+		if tool.status ~= "active" and not self.job_rows[tool.job_id] then
 			completed = completed + 1
 			if completed > 18 then
 				table.remove(self.tools, index)
@@ -623,6 +636,10 @@ function State:tool_event(event)
 		self.tool_queues[queue_key] = self.tool_queues[queue_key] or {}
 		self.tool_queues[queue_key][#self.tool_queues[queue_key] + 1] = tool
 		local event_args = event.args or {}
+		if event.name == "run" then
+			tool.command = response_text(event_args.command, 300)
+			tool.timeout = tonumber(event_args.timeout)
+		end
 		if FILE_TOOLS[event.name] and event_args.path then
 			local mutation = FILE_MUTATION_TOOLS[event.name]
 			self:_remember_file(event_args.path, {
@@ -679,6 +696,14 @@ function State:tool_event(event)
 		tool.output_bytes = tonumber(progress.output_bytes) or 0
 		tool.output_chunks = tonumber(progress.output_chunks) or 0
 		tool.result = format_duration((tool.elapsed_ms or 0) / 1000)
+		if tool.name == "run" and tool.status == "active" and (tool.elapsed_ms or 0) >= 1000 then
+			if not tool.job_id then
+				for _, stream in ipairs(self.streams) do
+					if stream.tool == tool and not stream.duration then stream.duration = stream.age end
+				end
+			end
+			job_panel.progress(self.job_rows, tool, progress)
+		end
 	else
 		tool = self:_resolve_tool(event)
 		if not tool then
@@ -696,6 +721,13 @@ function State:tool_event(event)
 		tool.result = compact_text(event.result and (event.result.summary or event.result.content) or "done", 76)
 		tool.status = event.result and event.result.is_error and "error"
 			or (event.result and event.result.ui_state == "deferred" and "deferred" or "ok")
+		if event.result and event.result.job then
+			if tool.job_id and tool.job_id ~= event.result.job.id then self.job_rows[tool.job_id] = nil end
+			tool.job_id = event.result.job.id
+			tool.status = job_panel.observe(self.job_rows, event.result.job, self.clock(), event.name == "run" and tool or nil)
+		elseif tool.job_id then
+			job_panel.finish(self.job_rows, tool, self.clock())
+		end
 		tool.finished_at = self.clock()
 		tool.duration_ms = tonumber(event.duration_ms)
 		self:_finish_streams(tool, event)
@@ -743,9 +775,7 @@ function State:tool_event(event)
 		end
 	end
 	if event.phase == "start" then self.mode = "tools" end
-	self.model_phase = event.phase == "start" and "tools active"
-		or event.phase == "progress" and "tools active · " .. (tool and tool.result or "working")
-		or "reviewing results"
+	self.model_phase = (event.phase == "start" or event.phase == "progress") and "tools active" or "reviewing results"
 	-- Keep bounded inspection text, not entire result objects or unbounded output.
 	if not tool.args_detail then
 		local ok, encoded = pcall(json.encode, event.args or {})
@@ -815,7 +845,10 @@ function State:cancel(reason)
 	self.model_phase = compact_text(reason or "cancelled", 80)
 	self:_set_flywheel("release_cancelled", { reason = reason })
 	for _, tool in pairs(self.tools_by_id) do
-		if tool.status == "active" then tool.status = "cancelled" end
+		if tool.status == "active" then
+			tool.status = "cancelled"
+			job_panel.finish(self.job_rows, tool, self.clock())
+		end
 	end
 	self.tool_queues = {}
 	self:_prune_tools()
@@ -1405,7 +1438,7 @@ local function tool_stage_batch(tools, now)
 	for _, tool in ipairs(tools) do
 		local same_batch = latest_batch == nil or tool.batch_id == latest_batch
 		local recent = tool.status == "active" or (tool.finished_at and now - tool.finished_at < 6)
-		if same_batch and recent then staged[#staged + 1] = tool end
+		if same_batch and recent and not tool.job_id then staged[#staged + 1] = tool end
 	end
 	table.sort(staged, function(a, b)
 		local ai, bi = a.model_index or a.sequence or 0, b.model_index or b.sequence or 0
@@ -1420,7 +1453,7 @@ local function tool_stage_label(tool, index, width, now, time)
 	local glyph = active and TOOL_STAGE_SPINNERS[(math.floor(time * 8 + index) % #TOOL_STAGE_SPINNERS) + 1]
 		or tool.status == "error" and "×"
 		or tool.status == "cancelled" and "■"
-		or tool.status == "deferred" and "↷" or "✓"
+		or tool.status == "running" and "↗" or tool.status == "deferred" and "↷" or "✓"
 	local elapsed_ms = tool.duration_ms
 	if active then elapsed_ms = math.max(0, (now - (tool.started_at or now)) * 1000) end
 	local timing = elapsed_ms and (elapsed_ms < 1000 and (tostring(math.floor(elapsed_ms + 0.5)) .. "ms")
@@ -1451,7 +1484,7 @@ local function draw_tool_stage(buffer, tools, time, now)
 		local label = tool_stage_label(tool, index, inner_width, now, time)
 		local active = tool.status == "active"
 		local style = tool.status == "error" and rgb(241, 79, 115, { "bold" })
-			or tool.status == "deferred" and rgb(218, 158, 93, { "bold" })
+			or (tool.status == "deferred" or tool.status == "running") and rgb(218, 158, 93, { "bold" })
 			or active and rgb(91, 224, 231, { "bold" })
 			or rgb(91, 224, 169, { "bold" })
 		local quiet = tool.status == "error" and rgb(151, 48, 79, { "dim" })
@@ -1728,15 +1761,28 @@ end
 -- Advance once per scheduled frame. Painting must never age or expire activity.
 function App:advance(frame_dt)
 	local width, terminal_height = self:_size()
+	local state_now = self.state.clock()
+	local rows = job_panel.advance(self.state.job_rows, self.job_cwd, state_now)
+	if self.inspector_open and self.job_cwd then
+		local selected = self.state.tools_by_id[self.inspector_id or ""] or self.state.tools[#self.state.tools]
+		local row = selected and self.state.job_rows[selected.job_id]
+		if row and row.id ~= "run" and not (row.foreground and row.finish)
+			and selected.name == "run" and state_now >= (selected.next_tail or 0) then
+			selected.next_tail = state_now + 0.5
+			local output = jobs.output(self.job_cwd, selected.job_id, { tail = 12 })
+			selected.tail = output and response_text(output:sub(-4000), 4000) or nil
+		end
+	end
+	local job_count = math.min(3, #rows, terminal_height - STRIP_ROWS)
 	local height = math.min(STRIP_ROWS, terminal_height)
 	local world_rows = math.max(3, height - 4)
+	height = height + job_count
 	local input_lines, editor_row, editor_col = self.editor:layout(width - 10,
 		math.max(1, math.min(5, terminal_height - height + 1)))
 	height = height + #input_lines - 1
 	local top_divider_row, flow_top = 1, 2
-	local divider_row, input_row, status_row = world_rows + 2, world_rows + 3, height
+	local divider_row, input_row, status_row = world_rows + job_count + 2, world_rows + job_count + 3, height
 	local notice = self.state.notices[#self.state.notices]
-	local state_now = self.state.clock()
 	local flywheel = self.state:flywheel_visual(state_now)
 	if self.state.flywheel and not flywheel then self.state.flywheel = nil end
 	if notice and notice.created_at and state_now - notice.created_at > 8 then notice = nil end
@@ -1784,7 +1830,7 @@ function App:advance(frame_dt)
 	local visible_tools = {}
 	for index = #stage_candidates, 1, -1 do
 		local tool = stage_candidates[index]
-		if tool.status == "active" or (tool.finished_at and state_now - tool.finished_at < 4) then
+		if not tool.job_id and (tool.status == "active" or (tool.finished_at and state_now - tool.finished_at < 4)) then
 			visible_tools[#visible_tools + 1] = tool
 			if #visible_tools >= world_rows then break end
 		end
@@ -1900,6 +1946,7 @@ function App:advance(frame_dt)
 		width = width, terminal_height = terminal_height, height = height, world_rows = world_rows,
 		input_lines = input_lines, editor_row = editor_row, editor_col = editor_col,
 		top_divider_row = top_divider_row, flow_top = flow_top, divider_row = divider_row,
+		job_rows = rows, job_count = job_count,
 		input_row = input_row, status_row = status_row, notice = notice, now = state_now,
 		flywheel = flywheel, flow = flow, scene = scene, active = active,
 		live_handoffs = live_handoffs, live_transfers = live_transfers,
@@ -2118,6 +2165,13 @@ function App:draw()
 			lines[1] = tostring(index) .. "/" .. tostring(#tools) .. " · " .. selected.name .. " · " .. selected.status .. " · " .. selected.id
 			local text = "args: " .. (selected.args_detail or selected.args or "") .. "\nresult: "
 				.. (selected.result_detail or selected.result or "running; no result yet")
+			if selected.tail and selected.tail ~= "" then
+				local latest = {}
+				for line in (selected.tail .. "\n"):gmatch("(.-)\n") do
+					latest[#latest + 1] = lcatui.width.truncate(line, width - 4)
+				end
+				text = "Latest output\n" .. table.concat(latest, "\n", math.max(1, #latest - world_rows + 2)) .. "\n" .. text
+			end
 			for line in (text .. "\n"):gmatch("(.-)\n") do
 				local remaining = line:gsub("\t", "    ")
 				repeat
@@ -2135,6 +2189,7 @@ function App:draw()
 			buffer:write(row, 2, lines[row + self.inspector_scroll] or "", rgb(211, 208, 216), width - 2)
 		end
 	end
+	job_panel.draw(screen, divider_row - frame.job_count, frame.job_count, frame.job_rows, state_now, rgb, format_duration, response_text)
 	screen:write(divider_row, 1, string.rep("─", width), rgb(49, 65, 76), width)
 	if self.session_badge then
 		screen:write(divider_row, 3, " " .. self.session_badge .. " ", rgb(255, 153, 0, { "bold" }), math.max(0, width - 4))
@@ -2158,7 +2213,18 @@ function App:draw()
 	if focus_status then status = compact_text(focus_status, width - 18) .. " · Tab next"
 	elseif notice then status = compact_text(notice.text, math.max(20, width - #status - 8)) .. " · " .. status end
 	local fps_label = self.fps and (tostring(math.floor(self.fps + 0.5)) .. " fps") or "-- fps"
-	screen:write(status_row, 2, "LCA · " .. self.effect .. " · " .. displayed_phase .. " · " .. fps_label .. " · " .. status, rgb(74, 93, 105), width - 2)
+	local footer = "LCA · " .. self.effect .. " · " .. displayed_phase .. " · " .. fps_label .. " · " .. status
+	if frame.job_count > 0 and not (self.input_hint or focus_status or notice) then
+		local running, background = 0, false
+		for _, row in ipairs(frame.job_rows) do
+			if not row.finish then running = running + 1 end
+			if not row.foreground then background = true end
+		end
+		local summary = running > 0 and (running .. " running") or "Commands"
+		footer = summary .. (background and "  ·  /jobs" or "") .. "  ·  Ctrl-T inspect"
+		if width >= 66 then footer = footer .. (self.busy and "  ·  Ctrl-C cancel turn" or "  ·  Enter submit") end
+	end
+	screen:write(status_row, 2, footer, frame.job_count > 0 and rgb(135, 154, 170) or rgb(74, 93, 105), width - 2)
 	local cursor_col = 10 + editor_col
 	local cursor_cell = screen.rows[input_row + editor_row - 1][cursor_col]
 	local cursor_style = cursor_cell.style or rgb(224, 219, 229)
@@ -2604,6 +2670,11 @@ function App:_handle_action(action)
 	elseif action.type == "cancel" then self.cancel_requested = true; self.state:cancel("cancelling")
 	elseif action.type == "inspect" then
 		self.inspector_open = not self.inspector_open
+		if self.inspector_open then
+			for _, row in ipairs(self.frame and self.frame.job_rows or {}) do
+				if row.tool and self.state.tools_by_id[row.tool.id] then self.inspector_id = row.tool.id; break end
+			end
+		end
 		self.inspector_scroll = 0
 		if self.input then self.input.inspect = self.inspector_open end
 	elseif action.type == "inspect_next" then
@@ -2797,17 +2868,46 @@ local function command_ui(app)
 		app:drive_frame()
 	end
 	function facade.compaction(removed, tokens) state:notice("compacted " .. tostring(removed) .. " messages; ~" .. tostring(math.floor((tokens or 0) / 1000)) .. "k tokens remain") end
-	function facade.status(session) state:notice("model " .. tostring(session.model) .. " · " .. tostring(session:turn_count()) .. " turns · " .. tostring(session:token_status())) end
+	function facade.status(session)
+		local text = "model " .. tostring(session.model) .. " · " .. tostring(session:turn_count()) .. " turns · " .. tostring(session:token_status())
+		if session.goal then text = text .. " · " .. tostring(goal.summary_line(session.goal)) end
+		state:notice(text)
+	end
+	function facade.goal_status(goal_state)
+		local lines = { "" }
+		for line in (goal.format_status(goal_state) .. "\n"):gmatch("(.-)\n") do
+			lines[#lines + 1] = response_text(line, 1000)
+		end
+		app:commit_lines(lines)
+	end
+	function facade.goal_update(goal_state, message)
+		app.session_badge = goal.badge(goal_state)
+		if message and message ~= "" then state:notice(message) end
+	end
 	function facade.plan(plan) state.plan = plan; state:notice(tostring(#(plan or {})) .. " plan steps") end
 	function facade.jobs(list)
-		local labels = {}
+		local lines = { "" }
+		local width = app:_size()
 		for _, job in ipairs(list or {}) do
-			labels[#labels + 1] = (job.name or job.id) .. " · " .. tostring(job.status)
+			local _, label = job_panel.outcome(job)
+			local text = job.id .. "  ·  " .. label .. "  ·  " .. compact_text(job.command, width)
+			lines[#lines + 1] = lcatui.width.truncate(response_text(text, 1000), width - 1)
 		end
-		state:notice(#labels > 0 and table.concat(labels, "; ") or "0 background jobs")
+		lines[#lines + 1] = "  /job-output <id>  ·  /job-stop <id>"
+		app:commit_lines(lines)
 	end
-	function facade.job_detail(job) state:notice((job and (job.name or job.id) or "job") .. " · " .. tostring(job and job.status or "unknown")) end
-	function facade.job_output(id, output) state:notice(tostring(id) .. " · " .. compact_text(output, 150)) end
+	function facade.job_detail(job)
+		local lines = { "" }
+		for line in response_text(jobs.describe(job), 2000):gmatch("[^\n]+") do lines[#lines + 1] = line end
+		app:commit_lines(lines)
+	end
+	function facade.job_output(id, output)
+		local lines = { "", tostring(id) .. "  ·  output" }
+		for line in ((output ~= "" and output or "(no output)") .. "\n"):gmatch("(.-)\n") do
+			lines[#lines + 1] = "  " .. response_text(line, 4000)
+		end
+		app:commit_lines(lines)
+	end
 	return facade
 end
 
@@ -2860,6 +2960,7 @@ function tui.run(options)
 		tool_stage = tool_stage,
 	})
 	app.river_seed = session.id
+	app.job_cwd = session.cwd
 	local background = require("agent.background")
 	app.submitted = background.load_queue(session)
 	app.on_queue = function(queue) background.save_queue(session, queue) end
@@ -2884,8 +2985,15 @@ function tui.run(options)
 		local record_path = options.record_path or os.getenv("LCA_TUI_RECORD")
 		if record_path and record_path ~= "" then app:start_recording(record_path) end
 		app.state:notice(options.session and "session resumed locally" or "fresh session · /resume restores the last session for this project")
+		app.session_badge = goal.badge(session.goal)
+		if session.goal and session.goal.status == "paused" then
+			app.state:notice("goal restored paused · /goal resume to continue")
+		end
 		last_auto_compact_messages = #session.messages
 		jobs.prune(session.cwd)
+		for _, job in ipairs(jobs.running(session.cwd)) do
+			job_panel.observe(app.state.job_rows, job, app.state.clock())
+		end
 		if options.mcp_tool_count and options.mcp_tool_count > 0 then app.state:notice(tostring(options.mcp_tool_count) .. " MCP tools connected") end
 		app:start_io()
 		while not app.exit_requested do
@@ -2949,83 +3057,146 @@ function tui.run(options)
 					goto continue
 				end
 				local command_result = commands.dispatch(line, session, facade)
-				if line:match("^/resume") then app.submitted = background.load_queue(session) end
+				app.session_badge = goal.badge(session.goal)
+				if line:match("^/resume") then
+					app.submitted = background.load_queue(session)
+					if session.goal and session.goal.status == "paused" then
+						app.state:notice("goal restored paused · /goal resume to continue")
+					end
+				end
 				if command_result == true then break end
 				if command_result ~= "run" then goto continue end
 				line = ""
 			else
+				if goal.is_active(session.goal) then
+					goal.record_steering(session.goal, line)
+				end
 				session:add_user(line)
 			end
 			if line ~= "" or session.messages[#session.messages] then
-				app:auto_advance_effect()
-				app.state:submit(line ~= "" and line or "command request")
-				app.work_update_ids = {}
-				app.busy, app.cancel_requested = true, false
-				-- Acknowledge Enter before provider setup or network waiting can block.
-				-- The editor is already empty, so this moves its cursor back to the dock start.
-				app:drive_frame()
-				local filter = StreamFilter.new()
-				local ok, turn_result = pcall(function()
-					return core.run_session(session,
-						function(delta)
-							local visible, activity = filter:feed(delta)
-							if activity then app.state:model_activity(activity) end
-							if visible ~= "" then app.state:model_stream(visible) end
-							app:pump()
-						end,
-						function(event) app.state:tool_event(event) end,
-						function(info) app.state:reviewing(info); filter = StreamFilter.new() end,
-						function() app:pump() end,
-						{
-							cancelled = function() return app.cancel_requested end,
-							on_response = function(response)
-								app.state.river_trace:response(response)
-								app:commit_work_update(response)
+				local turn_label = line ~= "" and line or (goal.is_active(session.goal) and ("goal · " .. compact_text(session.goal.objective, 120)) or "command request")
+				local auto_continue = false
+				repeat
+					auto_continue = false
+					local turn_started_at = app.state.clock()
+					app:auto_advance_effect()
+					app.state:submit(turn_label)
+					app.work_update_ids = {}
+					app.busy, app.cancel_requested = true, false
+					-- Acknowledge Enter before provider setup or network waiting can block.
+					-- The editor is already empty, so this moves its cursor back to the dock start.
+					app:drive_frame()
+					local filter = StreamFilter.new()
+					local ok, turn_result = pcall(function()
+						return core.run_session(session,
+							function(delta)
+								local visible, activity = filter:feed(delta)
+								if activity then app.state:model_activity(activity) end
+								if visible ~= "" then app.state:model_stream(visible) end
 								app:pump()
 							end,
-							on_model_activity = function(activity)
-								if activity.type == "assistant_commentary" then
-									app:commit_commentary(activity.item, "live_commentary")
-								end
-								app.state:model_activity(activity)
-								app:pump()
-							end,
-						}
-					)
-				end)
-				app.busy = false
-				local turn_cancelled = app.cancel_requested
-				local tail = filter:finish()
-				if tail ~= "" then app.state:model_stream(tail) end
-				if app.cancel_requested then
-					app.state:cancel("cancelled by user")
-					if session.messages[#session.messages] and session.messages[#session.messages].role == "user" then table.remove(session.messages) end
-					app.cancel_requested = false
-				elseif ok then
-					local final = protocol.strip_tool_results(protocol.strip_tool_calls(app:final_response_text(turn_result)))
-					session:add_assistant(turn_result.text, turn_result._output_items)
-					local final_usage = type(turn_result._turn_usage) == "table" and turn_result._turn_usage
-						or type(turn_result._usage) == "table" and turn_result._usage or nil
-					local model_tokens = final_usage and tonumber(final_usage.prompt_tokens)
-						or session:estimated_model_input_tokens_usage_aware()
-					local cache_percent
-					if final_usage and final_usage.cache_available == true and model_tokens and model_tokens > 0 then
-						cache_percent = (tonumber(final_usage.cached_tokens) or 0) / model_tokens * 100
+							function(event) app.state:tool_event(event) end,
+							function(info) app.state:reviewing(info); filter = StreamFilter.new() end,
+							function() app:pump() end,
+							{
+								verify_command = goal.is_active(session.goal) and session.goal.check or nil,
+								cancelled = function() return app.cancel_requested end,
+								on_response = function(response)
+									app.state.river_trace:response(response)
+									app:commit_work_update(response)
+									app:pump()
+								end,
+								on_model_activity = function(activity)
+									if activity.type == "assistant_commentary" then
+										app:commit_commentary(activity.item, "live_commentary")
+									end
+									app.state:model_activity(activity)
+									app:pump()
+								end,
+							}
+						)
+					end)
+					app.busy = false
+					local turn_cancelled = app.cancel_requested
+					local tail = filter:finish()
+					if tail ~= "" then app.state:model_stream(tail) end
+					if app.cancel_requested then
+						app.state:cancel("cancelled by user")
+						if session.messages[#session.messages] and session.messages[#session.messages].role == "user" then table.remove(session.messages) end
+						app.cancel_requested = false
+					elseif ok then
+						local final = protocol.strip_tool_results(protocol.strip_tool_calls(app:final_response_text(turn_result)))
+						if session.goal then final = goal.strip_marker(final) end
+						session:add_assistant(turn_result.text, turn_result._output_items)
+						local final_usage = type(turn_result._turn_usage) == "table" and turn_result._turn_usage
+							or type(turn_result._usage) == "table" and turn_result._usage or nil
+						local model_tokens = final_usage and tonumber(final_usage.prompt_tokens)
+							or session:estimated_model_input_tokens_usage_aware()
+						local cache_percent
+						if final_usage and final_usage.cache_available == true and model_tokens and model_tokens > 0 then
+							cache_percent = (tonumber(final_usage.cached_tokens) or 0) / model_tokens * 100
+						end
+						app.state:assistant_complete(final, { tokens = model_tokens, cache_percent = cache_percent })
+						app.river_seed = session.id
+						app:commit_river()
+						app:commit_assistant(final)
+						maybe_auto_compact()
+					else
+						if app.recording then app.recording:record("failure", { text = tostring(turn_result) }) end
+						app.state:notice(tostring(turn_result), "error")
+						app.state.mode = "failed"
+						app:commit_lines({ "error › " .. compact_text(turn_result, 240), "" })
 					end
-					app.state:assistant_complete(final, { tokens = model_tokens, cache_percent = cache_percent })
 					app.river_seed = session.id
-					app:commit_river()
-					app:commit_assistant(final)
-					maybe_auto_compact()
-				else
-					if app.recording then app.recording:record("failure", { text = tostring(turn_result) }) end
-					app.state:notice(tostring(turn_result), "error")
-					app.state.mode = "failed"
-					app:commit_lines({ "error › " .. compact_text(turn_result, 240), "" })
-				end
-				app.river_seed = session.id
-				app:commit_river(turn_cancelled and "interrupted" or not ok and "failed" or nil)
-				app:drive_frame()
+					app:commit_river(turn_cancelled and "interrupted" or not ok and "failed" or nil)
+
+					if goal.is_active(session.goal) then
+						local elapsed = math.max(0, app.state.clock() - turn_started_at)
+						local action, followup, reason = goal.finish(session.goal, ok and turn_result or nil, {
+							cancelled = turn_cancelled,
+							error = not ok and tostring(turn_result) or nil,
+							queued = #app.submitted > 0,
+							elapsed_seconds = elapsed,
+						})
+						app.session_badge = goal.badge(session.goal)
+						if action == "continue" then
+							auto_save()
+							app.state:notice("goal · turn " .. tostring(session.goal.turns_used) .. "/" .. tostring(session.goal.max_turns) .. " · " .. tostring(reason or "continuing"))
+							app:drive_frame()
+							app:pump()
+							if app.exit_requested then
+								auto_continue = false
+							elseif app.cancel_requested then
+								goal.pause(session.goal, "interrupted by user")
+								app.cancel_requested = false
+								app.session_badge = goal.badge(session.goal)
+								app.state:notice("goal paused · interrupted by user · /goal resume")
+							elseif #app.submitted > 0 then
+								app.state:notice("goal · yielding to queued input")
+							else
+								session:add_user(followup)
+								app:commit_lines({ "goal › turn " .. tostring(session.goal.turns_used + 1) .. "/" .. tostring(session.goal.max_turns) .. " · " .. compact_text(reason or "continuing", 100), "" })
+								turn_label = "goal · " .. compact_text(session.goal.objective, 120)
+								auto_continue = true
+							end
+						elseif action == "complete" then
+							local summary = goal.summary_line(session.goal)
+							app.state:notice(summary)
+							app:commit_lines({ "goal ✓ " .. summary, "" })
+						elseif action == "paused" then
+							local summary = goal.summary_line(session.goal)
+							app.state:notice(summary .. " · /goal resume")
+							app:commit_lines({ "goal ⏸ " .. summary .. " · /goal resume to continue", "" })
+						elseif action == "limited" then
+							local summary = goal.summary_line(session.goal)
+							app.state:notice(summary .. " · /goal resume")
+							app:commit_lines({ "goal ⏹ " .. summary .. " · /goal resume to extend", "" })
+						elseif action == "yield" then
+							app.state:notice("goal · yielding to queued input")
+						end
+					end
+					app:drive_frame()
+				until not auto_continue
 			end
 			::continue::
 			session.pending_inputs = app.submitted

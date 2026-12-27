@@ -172,7 +172,7 @@ end
 local desk_jobs = {
 	read = "book", ls = "book", grep = "search", find = "search", web_search = "search",
 	apply_patch = "type", write = "type", edit = "type", update_plan = "notes",
-	run = "shell", shell = "shell", job_start = "shell", job_wait = "shell",
+	run = "shell", shell = "shell", wait = "shell", stop = "shell", job_start = "shell", job_wait = "shell",
 }
 local pages = { "╭≡╮╭≡╮", "╭≡╮╱≡╮", "╭≡╲╭≡╮" }
 local spinner = { "◴", "◷", "◶", "◵" }

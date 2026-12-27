@@ -109,6 +109,26 @@ test("accepts plan array from parsed tool call", function()
 	assert_eq(s.plan[1].status, "in_progress")
 end)
 
+test("defaults only omitted checklist statuses to pending", function()
+	local s = session_mod.create({})
+	local result = update_plan.execute({
+		plan = '[{"step":"Edit","status":"in_progress"},{"step":"Test","status":"pending"},{"step":"Review"}]',
+	}, { session = s })
+	assert_eq(result.is_error, false)
+	assert_eq(s.plan[1].status, "in_progress")
+	assert_eq(s.plan[3].status, "pending")
+	assert(result.content:find("3. [pending] Review", 1, true))
+
+	local saved = s.plan
+	for _, value in ipairs({ '""', '"unknown"', "false", "null" }) do
+		local bad = update_plan.execute({
+			plan = '[{"step":"Review","status":' .. value .. '}]',
+		}, { session = s })
+		assert_eq(bad.is_error, true)
+		assert_eq(s.plan, saved)
+	end
+end)
+
 test("rejects multiple in progress steps", function()
 	local s = session_mod.create({})
 	local result = update_plan.execute({

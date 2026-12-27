@@ -320,6 +320,41 @@ run_test("allows mutations to different files in one batch", function()
 	assert_lines(path_b, { "B1", "b2" })
 end)
 
+run_test("cancelling during patch setup preserves the target", function()
+	for _, kind in ipairs({ "create_file", "update_file", "delete_file" }) do
+		local path = tmp_dir .. "/cancel_" .. kind .. (kind == "update_file" and ".py" or ".txt")
+		local args = { type = kind, path = path }
+		if kind == "create_file" then
+			args.content = "new"
+		else
+			write_file(path, "original\n")
+			if kind == "update_file" then args.diff = "@@\n-original\n+changed" end
+		end
+
+		local cancelled = false
+		local executor = {}
+		function executor:run(command)
+			-- The real executor pumps input while waiting for these commands.
+			if command:match("^command %-v") then return { code = 0, output = "python3" } end
+			if command:match("^mkdir ") or command:find("py_compile", 1, true) then cancelled = true end
+			return { code = 0, output = "" }
+		end
+		local results = parallel.execute_batch({ { name = "apply_patch", args = args } }, {
+			cwd = tmp_dir, executor = executor, cancelled = function() return cancelled end,
+		}, function(event)
+			if kind == "delete_file" and event.phase == "start" then cancelled = true end
+		end)
+		assert(cancelled, kind)
+		if kind == "create_file" then
+			assert(not uv.fs_lstat(path), "cancelled patch created a file")
+		else
+			assert_eq(read_file(path), "original\n", kind)
+		end
+		assert_eq(results[1].is_error, true)
+		assert_eq(results[1].summary, "cancelled")
+	end
+end)
+
 run_test("treats multiple patch hunks as one file mutation", function()
  local path = tmp_dir .. '/atomic.txt'
  write_file(path, 'one\ntwo\nthree\n')

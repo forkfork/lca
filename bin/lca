@@ -97,14 +97,17 @@ local function usage(code)
 	local output = code == 0 and io.stdout or io.stderr
 	output:write([[
 Usage:
-  lca [--tui-effect drift|mycelium|cytoplasm|ink|duet|contours|squall|nightfall|kaomoji|auto] [--tool-stage|--no-tool-stage] [options]
-  lca repl [--tui-effect drift|mycelium|cytoplasm|ink|duet|contours|squall|nightfall|kaomoji|auto] [--tool-stage|--no-tool-stage] [options]
-  lca run <prompt> [--verify command] [--model model] [--credentials path] [--reasoning effort] [--service-tier tier]
+  lca [--tui-effect drift|mycelium|cytoplasm|ink|duet|contours|squall|nightfall|kaomoji|auto] [--tool-stage|--no-tool-stage] [--no-web-search] [options]
+  lca repl [--tui-effect drift|mycelium|cytoplasm|ink|duet|contours|squall|nightfall|kaomoji|auto] [--tool-stage|--no-tool-stage] [--no-web-search] [options]
+  lca run <prompt> [--goal] [--max-turns N] [--verify command] [--no-web-search] [--model model] [--credentials path] [--reasoning effort] [--service-tier tier]
   lca sandbox [--auto] ["task"]    run one task in an AWS MicroVM
   lca fg | local [--discard] | collect <directory> | stop [--discard] | recover
   lca gc [--apply]     preview or delete obsolete managed MicroVM image versions
   lca login [--out path]
   lca auth <login|refresh> [auth options]
+
+Use --no-web-search for self-contained tasks to omit Codex hosted search.
+Shell and MCP network access are unchanged.
 
 Examples:
   lca

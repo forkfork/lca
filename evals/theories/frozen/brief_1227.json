@@ -1,0 +1,38 @@
+{
+  "id": "brief_1227",
+  "title": "Task-named Python source at turn start",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "nested-1227 cells 2 and 5 spent calls 1:1\u20132 inspecting named files. Supply current function, same-file direct helpers, relevant imports and small explicitly named files up front. LCA_BRIEF=1 in frozen eval runner. A new AST preprocessor and unsolicited file reads need >=10% (~1.8s/edit) to justify further work.",
+  "falsified_if": "No first-call edits, no pooled request reduction, missed time or quality gate.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "brief",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "click_options",
+    "requests_charset"
+  ],
+  "deterministic_outcomes": [
+    "Check exact serialized source, same prompt prefix, model, tools, reasoning. Independent grades and regrades including scope, regression and hidden tests. Requested verification and honest final. Arithmetic no context or tools."
+  ],
+  "efficiency_outcomes": [
+    "Summed coding elapsed primary. Calls, tokens, cache, proxy cost at 10/1/50 per million uncached/cached/output."
+  ],
+  "decision_rule": "External brief-1227/study.py seed 122729. At most six serial launches, arithmetic first, seeded shuffled tasks and paired arms. Stop on invalid activation (missing excerpts), failure, missing usage, $1.75 between launches or 360s. Require first-response edit in >=1 treated task, fewer pooled coding calls and >=10% summed coding elapsed reduction including preparation. Pooled coding proxy <=105%, each coding cost/time <=115% to limit regressions. Further validation only. Count file reads separately."
+}

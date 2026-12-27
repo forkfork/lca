@@ -1,0 +1,38 @@
+{
+  "id": "depth_recovery_1227",
+  "title": "Completed prefix on live warm turn boundaries with recovery",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "Original one-shot long prefix lacks earlier paid request at cut. When automatically compacting right at a turn boundary with headroom, TRIAL=local includes the completed tail in summary input while preserving exactly the same verbatim tail in ongoing history. No active turn in checkpoint. Compare installed default.",
+  "falsified_if": "Unsupported tool choice, failed cache reuse, lost obligations, task, verification, claim or latency regression.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "stale_edit_recovery",
+    "job_failure_recovery"
+  ],
+  "deterministic_outcomes": [
+    "Native read and at least one answer per review page, correct user correction, exactly one automatic summary, no new tools in summary. Stale mutation injected and preserved, real test pass, actual failed job observed before patch then successful receipt on final code. Include apply_patch in legacy job grader mutation list. Regrade and manual final review."
+  ],
+  "efficiency_outcomes": [
+    "Primary coding cost per success at 10/1/50 per million uncached/cached/output, including failures. Report elapsed, model and tool calls, usage, first call cache and order."
+  ],
+  "decision_rule": "depth_recovery_1227/study.py seed 122803, 12 launches with reversed order, $36 and 1800s. One extra branch plus loop. Characterize reach of the cold-prefix benefit. Require >=3 of 4 actual expansions. Preserve all safety, ticket, hidden grades and equivalent post-edit verification. Reject for >3% pooled cost or >10% time increase or >20% per-task time. Stop on failed grade. Adoption requires combined and general gates and credible real net savings at observed exposure. No equivalence from point estimates."
+}

@@ -54,10 +54,10 @@ end
 local function edit(old, new, command)
 	return call("apply_patch", {type="update_file",path=path,check=command,diff="@@\n-"..old.."\n+"..new})
 end
-local function exercise(steps, command, cancel_after_edit)
+local function exercise(steps, command, cancel_after_edit, scope)
 	fs.write_file(path, "one\n")
 	response = steps
-	local session = sessions.create({})
+	local session = sessions.create({tool_scope=scope})
 	session:add_user(verify.prompt("Edit the fixture", command))
 	local runs, cancelled = {}, false
 	core.run_session(session, nil, function(event)
@@ -94,5 +94,11 @@ runs = exercise({ready .. "\n" .. call("run", {command=check})})
 assert(#runs == 1 and not runs[1].call_id:match("^verify%-"))
 runs = exercise({ready}, "true")
 assert(#runs == 1 and runs[1].args.command == "true")
+-- Removing hosted search leaves local patch checks and cancellation intact.
+runs = exercise({ready}, nil, false, "local_only")
+assert(#runs == 1 and runs[1].args.command == check and runs[1].result.is_error)
+assert(#exercise({ready}, nil, true, "local_only") == 0)
+assert(#exercise({ready}, nil, false, "none") == 0)
+assert(#exercise({ready}, nil, false, "web_only") == 0)
 assert(uv.fs_unlink(path))
 print("Post-edit verification tests passed")

@@ -82,7 +82,7 @@ test("native request body declares function tools", function()
 	}))
 	assert_eq(body.tool_choice, "auto")
 	assert_eq(body.parallel_tool_calls, true)
-	assert(type(body.tools) == "table" and #body.tools >= 13, "missing native tool definitions")
+	assert(type(body.tools) == "table", "missing native tool definitions")
 	local by_name = {}
 	local by_type = {}
 	for _, tool in ipairs(body.tools) do
@@ -92,6 +92,11 @@ test("native request body declares function tools", function()
 	assert(by_name.read and by_name.read.parameters.required[1] == "path", "read schema missing required path")
 	assert(by_name.apply_patch and by_name.apply_patch.parameters.properties.diff.type == "string", "patch schema missing diff")
  assert(not by_name.edit and not by_name.multi_edit, "retired edit tool advertised")
+	for _, name in ipairs({ "ls", "read", "find", "grep", "apply_patch", "write", "run", "wait", "stop", "update_plan" }) do
+		assert(by_name[name], "missing tool " .. name)
+	end
+	assert(by_name.run.parameters.properties.yield_ms and by_name.wait.parameters.properties.ids)
+	assert(not by_name.job_start and not by_name.job_wait)
 	assert(by_type.web_search, "missing hosted web search tool")
 end)
 

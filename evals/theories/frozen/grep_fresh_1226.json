@@ -1,0 +1,39 @@
+{
+  "id": "grep_fresh_1226",
+  "title": "Preserve grep hits while expanding short definitions on fresh C and Python tasks",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "grep-body-1226-v2/cell-3/transcript.log.jsonl 1:1 returned src/util.c 240-297 and saved a read vs cell 2. Single-file definition expansion may also save a response on fresh C and Python edits without losing matches.",
+  "falsified_if": "No response reduction after activation, or correctness or resource veto. Nonuse is insufficient evidence.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "body",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "path_prepend",
+    "valkey_util"
+  ],
+  "deterministic_outcomes": [
+    "Independent regression on original and fix, hidden checks, scope and verification, correct simple control.",
+    "Audit serialized tools, model, prompt, priority and actual definition spans. Retain all original matches in stress checks."
+  ],
+  "efficiency_outcomes": [
+    "Primary summed coding model calls. Report elapsed, tools, follow-up reads, input, cached, output and 10/1/50 proxy per million uncached/cached/output."
+  ],
+  "decision_rule": "External grep-fresh-1226/study.py, seed 122619, six serial cells randomized adjacent pairs after simple control. LCA_GREP_BODY 0 vs 1 only; external local bounded parser expands up to two <=70-line matched definitions within 4200 estimated bytes on one file with <12 hits, reverting on cap. Identical tools, GPT-6.3 Astra high priority. Valkey 8522802f trimDoubleString and frozen eval runner path_prepend. Stop on protocol, grade or usage failure, 420s or $3 between launches at 10/1/50. Require both treatment target spans delivered in grep, fewer total coding model calls by >=1 with no pair worse and at least one avoided follow-up target read, aggregate cost and elapsed each <=110% and individual cost <=120% to limit expansion overhead. Activation gaps are inconclusive. Advance only to further validation."
+}

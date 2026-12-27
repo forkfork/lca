@@ -1,0 +1,38 @@
+{
+  "id": "short_plan_1227",
+  "title": "Short visible checklist steps",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "Trace 770364 10:4 and 32 other standalone plans had median 204 output tokens. LCA_SHORT_PLAN=1 appends to update_plan description only: Use 2\u20133 concrete action phrases of at most eight words each, including verification. Shorter steps could reduce generation while retaining concrete guidance.",
+  "falsified_if": "No plan compression, weaker guidance, missed efficiency or verification gate.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "short",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "multi_location_edit",
+    "existing_codebase_edit"
+  ],
+  "deterministic_outcomes": [
+    "Exact serialized schema, model, effort, prompt and intervention. All artifact grades and regrades, successful documented tests after last edit, honest reports. One successful visible checklist per coding run with task-specific actions and verification. Arithmetic correct without tools."
+  ],
+  "efficiency_outcomes": [
+    "Primary summed coding elapsed. Also total plan step UTF-8 bytes, model calls, tools, tokens, cache, price proxy 10/1/50 per million uncached/cached/output."
+  ],
+  "decision_rule": "External explore-1227/study.py seed 122733, six serial runs maximum. Arithmetic first, shuffled coding tasks with opposite paired orders. Stop at failure, invalid protocol, missing usage, $1.75 between launches or 360s. One reversible sentence needs 3% pooled coding time saving and 20% fewer pooled step bytes, no extra pooled model calls, coding proxy <=105%, per task time and proxy <=115%. Report mixed edit and plan calls separately. Screen buys fresh validation only."
+}

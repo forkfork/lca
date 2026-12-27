@@ -1,0 +1,41 @@
+{
+  "id": "valkey_index_1226_v2",
+  "title": "Optional C index on known and symptom-only Valkey fixes",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "astra63-valkey-1212/vk4/transcript.log.jsonl 1:1-2 shows grep then focused reads. On the symptom-only task optional filtered outlines may reduce repeated discovery enough to offset declaration and follow-up costs.",
+  "falsified_if": "Coding cost fails to fall materially, correctness regresses or latency exceeds tolerance. No index use on discovery is insufficient evidence.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "index",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "valkey_sds",
+    "valkey_util"
+  ],
+  "deterministic_outcomes": [
+    "Correct control, hidden C checks, standalone regression passes on patched and fails on original, scope and clean diff",
+    "Audit every serialized tool list, model, priority, reasoning and task prompt. Independently regrade.",
+    "Supersedes invalid v1 scope grader. Exempt only an empty .lca/jobs/.state.lock and a plain nonexecutable .lca/jobs/index.json with empty jobs and positive integer next_id. Preserve and regrade v1 separately. No pooling."
+  ],
+  "efficiency_outcomes": [
+    "Primary summed coding proxy at 10/1/50 per million uncached/cached/output. Include failures.",
+    "Elapsed, model responses, tools, index use and follow-up reads, input, cached and output tokens per task."
+  ],
+  "decision_rule": "External vk-index-1226-v2/study.py at Valkey 8522802f, seed 122604, serial adjacent randomized pairs after randomized simple control. Only switch LCA_INDEX=0/1. Six launches max, $4.67 proxy between launches, 490 seconds total. Stop on invalid protocol, missing usage or failed grade. Advance only to fresh validation if all checks pass, successful index use on symptom-only util, pooled coding proxy down >=10% to cover added complexity, pooled coding elapsed and individual task cost at most 115% of base to limit overhead. No use means no activation benefit. No adoption."
+}

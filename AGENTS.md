@@ -15,3 +15,4 @@
 
 - Before designing or running any hypothesis experiment, read `evals/EXPERIMENTS.md` and follow its invariants and workflow. This includes registration, small screens, independent grading, evidence preservation, and a recorded decision; a screen never establishes adoption.
 - Match acceptance to the goal. For simplification, name the rule, branch, state or model obligation removed, account for complexity added elsewhere, and predeclare acceptable regressions. Comparable performance can qualify for validation. No universal speedup or token savings threshold applies.
+- For efficiency, weigh the smallest worthwhile gain against how often users benefit, maintenance cost and risk. A small, repeatable gain can justify a simple change. Before running, distinguish what earns another test from what would justify adoption.

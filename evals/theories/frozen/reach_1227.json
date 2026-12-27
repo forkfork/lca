@@ -1,0 +1,38 @@
+{
+  "id": "reach_1227",
+  "title": "Named context with matched verification",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "brief-1227/cell-3 and cell-5 went straight to tests. LCA_BRIEF=1 includes bounded excerpts only for a unique named function in larger files. Fresh mutated stdlib fixtures with required failure then success remove unequal verification. Require 10% (~1.8s/edit) for preprocessing and data access overhead.",
+  "falsified_if": "No first-call edits, no pooled request reduction, missed time or quality gate.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "brief",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "indentation",
+    "selection"
+  ],
+  "deterministic_outcomes": [
+    "Check exact serialized source, same prompt prefix, model, tools, reasoning. Independent grades and regrades including scope, regression and hidden tests. Requested verification and honest final. Arithmetic no context or tools."
+  ],
+  "efficiency_outcomes": [
+    "Summed coding elapsed primary. Calls, tokens, cache, proxy cost at 10/1/50 per million uncached/cached/output."
+  ],
+  "decision_rule": "External reach-1227/study.py seed 122731. Six serial launches, arithmetic first, shuffled coding pairs with opposite orders. Stop on missing activation, invalid protocol, grade failure, missing usage, $1.75 between launches or 360s. Require live exit 1 then exit 0 on requested command each coding run, no tools for arithmetic, first response edits and fewer model calls on both treatments, summed coding elapsed including prep >=10% faster, pooled coding token proxy <=105%, each task time and cost <=115% to limit regressions. Screen only. Offline reach.py separately requires >=5% Python mentions overall and on editing turns for default priority."
+}

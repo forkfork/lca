@@ -72,6 +72,25 @@ test("read tool result records requested range", function()
 	assert(message:find('limit="20"', 1, true), "missing limit attr")
 end)
 
+test("read model output keeps source and actual range without repeated labels", function()
+	local numbered = "98:   first\n99: \n100: 42: literal\n[truncated: showing lines 98-100 of 125]"
+	local result = { content = numbered }
+	local message = protocol.tool_result_message("read", result, { path = "app.lua", offset = 98, limit = 9 })
+	assert_eq(message, '<tool_result name="read" status="ok" path="app.lua" offset="98" limit="9" lines="98-100">\n'
+		.. "  first\n\n42: literal\n[truncated: showing lines 98-100 of 125]\n</tool_result>")
+	assert_eq(result.content, numbered)
+end)
+
+test("only successful numbered reads have ranges", function()
+	local function render(name, content, err)
+		return protocol.tool_result_message(name, { content = content, is_error = err })
+	end
+	assert_eq(render("read", "1: "), '<tool_result name="read" status="ok" lines="1-1">\n\n</tool_result>')
+	assert_eq(render("read", ""), '<tool_result name="read" status="ok">\n\n</tool_result>')
+	assert_eq(render("read", "2: denied", true), '<tool_result name="read" status="error">\n2: denied\n</tool_result>')
+	assert_eq(render("run", "1: original"), '<tool_result name="run" status="ok">\n1: original\n</tool_result>')
+end)
+
 test("rejects raw content with </tool_call> literal", function()
 	local text = '<tool_call name="write">\n{"path":"test.lua"}\nlocal close = text:find("</tool_call>")\n</tool_call>'
 	local calls = protocol.extract_all_tool_calls(text)

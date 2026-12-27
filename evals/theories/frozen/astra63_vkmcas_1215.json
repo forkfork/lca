@@ -1,0 +1,44 @@
+{
+  "id": "astra63_vkmcas_1215",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "title": "Valkey MCAS bold multi-subsystem feature: LCA vs Codex CLI on Astra 6.3 High",
+  "hypothesis": "On a bold multi-file Valkey server feature (new MCAS command with custom get_keys_function, codegen, 2-phase atomic semantics, WATCH/TTL/WRONGTYPE, and live server verification), compare LCA (3fad175) and Codex CLI on correctness, gross/uncached tokens, proxy cost, and wall-clock time.",
+  "falsified_if": "Descriptive head-to-head comparison; no adoption claim.",
+  "source_ids": [],
+  "control_variant": "codex",
+  "scenarios": [
+    "simple_prompt",
+    "valkey_mcas"
+  ],
+  "variants": [
+    {
+      "id": "codex",
+      "engine": "codex_cli",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high"
+    },
+    {
+      "id": "lca",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "deterministic_outcomes": [
+    "simple_prompt arithmetic control",
+    "16 independent external valkey-server RESP2 hidden checks (build, COMMAND INFO, COMMAND GETKEYS, atomic EQ/NX, GET, int encoding, binary safety, EX/PX TTL, expiry, WRONGTYPE, duplicate keys, WATCH invalidation, syntax errors)"
+  ],
+  "efficiency_outcomes": [
+    "gross tokens (input + output)",
+    "uncached input tokens",
+    "cached input tokens",
+    "output tokens",
+    "model responses",
+    "tool calls",
+    "elapsed seconds",
+    "proxy cost ($10/$1/$50 per M uncached/cached/output)"
+  ],
+  "decision_rule": "Descriptive paired comparison (1 simple_prompt pair + 2 reversed-order valkey_mcas pairs = 6 serial runs, $8 proxy cap). Report correctness, tokens, cost proxy, responses, tools, and elapsed time per pair and pooled."
+}

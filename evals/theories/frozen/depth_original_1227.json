@@ -1,0 +1,38 @@
+{
+  "id": "depth_original_1227",
+  "title": "Checkpoint mechanism depth_original_1227",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "Long-general cell 3 matched 235 input items yet reused 3712 tokens. Isolate ['native_original', 'flat_original'] respectively via TRIAL=base/local. Same current range formatting, tools, ordinary system and final static developer directive, disabled summary tools. Full live cost including review.",
+  "falsified_if": "Cost gain under 5%, time over 115%, incorrect handoff, verification, scope, protocol or missing activation. Diagnostic screen only.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "valkey_util",
+    "requests_charset"
+  ],
+  "deterministic_outcomes": [
+    "All actual review usage >=150k, exactly one automatic compaction, correlated prefix and tool_choice none on installed summaries. Audit protected file and corrected ticket across handoff, answer and final claims, no early edits, tests before and after, independent artifacts/hidden grades and regrades. Arithmetic no compaction."
+  ],
+  "efficiency_outcomes": [
+    "Primary coding cost per success at 10/1/50 per million uncached/cached/output, including failures. Report elapsed, model and tool calls, usage, first call cache and order."
+  ],
+  "decision_rule": "context-depth-1227/depth_original_1227/study.py seed 122782. 6 serial launches, max $18 between runs and 1200s. Frozen matched two-arm screen. Require complete audit and grades, >=5% pooled cost reduction to advance (>=10% for additional runtime state), elapsed <=115% pooled, per task <=125% either. Use all four factorial cells descriptively regardless of outcome, no promotion. Stop invalidity or failed grade."
+}

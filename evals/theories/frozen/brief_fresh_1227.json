@@ -1,0 +1,38 @@
+{
+  "id": "brief_fresh_1227",
+  "title": "Fresh named-source screen with reversed coding order",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "brief-1227 cells 3 and 5 went straight to regression patches. Repeat unchanged eval-side LCA_BRIEF=1 on a larger explicitly named function and a test-only path. Require 10% time savings (~2s) to warrant additional file access and AST processing.",
+  "falsified_if": "No first-call edits, no pooled request reduction, missed time or quality gate.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "brief",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "path_prepend",
+    "parcel_windows"
+  ],
+  "deterministic_outcomes": [
+    "Check exact serialized source, same prompt prefix, model, tools, reasoning. Independent grades and regrades including scope, regression and hidden tests. Requested verification and honest final. Arithmetic no context or tools."
+  ],
+  "efficiency_outcomes": [
+    "Summed coding elapsed primary. Calls, tokens, cache, proxy cost at 10/1/50 per million uncached/cached/output."
+  ],
+  "decision_rule": "External brief-fresh-1227/study.py seed 122730. At most six serial launches, arithmetic first, seeded shuffled tasks, randomized arithmetic, coding treatments first to counterbalance prior randomized controls-first order. Stop on invalid activation (missing excerpts), failure, missing usage, $1.75 between launches or 360s. Require first-response edit in treated path_prepend (parcel only names a test and is an overhead control), fewer pooled coding calls and >=10% summed coding elapsed reduction including preparation. Pooled coding proxy <=105%, each coding cost/time <=115% to limit regressions. Further validation only. Count file reads separately."
+}

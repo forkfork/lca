@@ -1,0 +1,38 @@
+{
+  "id": "raw_slices_1227",
+  "title": "One range per contiguous read",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "no-search-validation-1227 cell-2 call 1:5 replays every line number including 755 total source lines by completion. TRIAL=local encodes contiguous labels once in model result header, leaves display, byte limits and source intact. Frequent small reversible protocol change.",
+  "falsified_if": "Read absent, source altered, quality regression or resource gates missed.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "click_options",
+    "path_prepend"
+  ],
+  "deterministic_outcomes": [
+    "Verify each successful outgoing read against original line-by-line result and range, unchanged other tools, tests after final edit, independent grade, truthful final and progress."
+  ],
+  "efficiency_outcomes": [
+    "Primary coding cost per success at 10/1/50 per million uncached/cached/output, including failures. Report elapsed, model and tool calls, usage, first call cache and order."
+  ],
+  "decision_rule": "raw-slices-1227/study.py seed 122752. 6 serial randomized cells, $1.50 between launches with headroom, 360s. Require read in both coding treatments, all grades, >=3% pooled coding proxy reduction, pooled time <=115%, neither resource >130% per task. Cheap reversible change earns only fresh validation. Stop on failure or invalidity."
+}

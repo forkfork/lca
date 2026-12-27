@@ -23,10 +23,12 @@ local FILE_MUTATION_TOOLS = {
 }
 
 local FILE_READ_TOOLS = {
+	index = true,
 	read = true,
 }
 
 local JOB_CONTROL_TOOLS = {
+	wait = true, stop = true,
 	job_output = true,
 	job_status = true,
 	job_stop = true,
@@ -34,6 +36,7 @@ local JOB_CONTROL_TOOLS = {
 }
 
 local START_EVENT_TOOLS = {
+	wait = true, stop = true,
 	apply_patch = true,
 	edit = true,
 	multi_edit = true,
@@ -62,7 +65,7 @@ local function emit_start(on_tool, tc, index)
 end
 
 local function execute_tool(tc, index, context, on_tool)
-	if (tc.name ~= "run" and tc.name ~= "job_wait") or not on_tool then
+	if (tc.name ~= "run" and tc.name ~= "job_wait" and tc.name ~= "wait") or not on_tool then
 		return registry.execute(tc.name, tc.args, context)
 	end
 	local tool_context = setmetatable({
@@ -302,7 +305,7 @@ local function pending_job_id_result()
 	return {
 		is_error = false,
 		ui_state = "deferred",
-		content = "Skipped same-batch job control because job_start creates the job id at execution time. Use the returned job_N id in the next turn.",
+		content = "Skipped same-batch job control because job ids are assigned at execution time. Use the returned job_N id in the next turn.",
 		summary = "job id pending",
 	}
 end
@@ -491,7 +494,7 @@ local function execute_flat_batch(tool_calls, context, on_tool)
 			result = dependent_batch_result(mutation_target)
 		elseif mutation_target and mutated_targets[mutation_target] then
 			result = stale_batch_result(mutation_target)
-		elseif tc.name == "read" and read_batch_bytes >= max_read_batch_bytes then
+		elseif FILE_READ_TOOLS[tc.name] and read_batch_bytes >= max_read_batch_bytes then
 			result = read_budget_result(max_read_batch_bytes)
 		elseif atomic_patches and (atomic_patches.plans[item.index] or atomic_patches.errors[item.index]) then
 			emit_start(on_tool, tc, item.index)
@@ -521,13 +524,13 @@ local function execute_flat_batch(tool_calls, context, on_tool)
 				mutated_targets[mutation_target] = true
 			end
 		end
-		if tc.name == "job_start" and result and not result.is_error then
+		if result and not result.is_error and (tc.name == "job_start" or (tc.name == "run" and result.job)) then
 			pending_job_start = true
 		end
 		if FILE_MUTATION_TOOLS[tc.name] and result and result.is_error then
 			mutation_failed = true
 		end
-		if tc.name == "read" and result and not result.is_error and result.summary ~= "duplicate read" then
+		if FILE_READ_TOOLS[tc.name] and result and not result.is_error and result.summary ~= "duplicate read" then
 			read_batch_bytes = read_batch_bytes + #(result.content or "")
 			if read_batch_bytes > max_read_batch_bytes then
 				result = read_budget_result(max_read_batch_bytes)

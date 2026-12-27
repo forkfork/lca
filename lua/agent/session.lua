@@ -9,7 +9,7 @@ local DEFAULT_SESSION_FILE = ".lca-session.json"
 local SESSION_ARCHIVE_DIR = ".lca-sessions"
 local DEFAULT_MODEL = config.default_model()
 local USAGE_HISTORY_LIMIT = 50
-local SYSTEM_PROMPT_VERSION = 31
+local SYSTEM_PROMPT_VERSION = 32
 
 local function fnv1a32(text)
 	local hash = 2166136261
@@ -124,6 +124,7 @@ function session.create(options)
 		compaction_summary = nil,
 		compaction_details = nil,
 		plan = nil,
+		goal = nil,
 		last_usage = nil,
 		usage_history = {},
 		last_turn_ast_summary = nil,
@@ -185,9 +186,11 @@ function session:clear()
 	self.compaction_summary = nil
 	self.compaction_details = nil
 	self.operational_state = nil
+	self.job_offsets, self.pending_jobs = nil, nil
 	self.operational_prompt_tokens = nil
 	self.operational_checkpoint_pending = nil
 	self.plan = nil
+	self.goal = nil
 	self.journey = nil
 	self.last_usage = nil
 	self.usage_history = {}
@@ -414,7 +417,10 @@ function session:serialize()
 		compaction_summary = self.compaction_summary,
 		compaction_details = self.compaction_details,
 		operational_state = self.operational_state,
+		job_offsets = self.job_offsets,
+		pending_jobs = self.pending_jobs,
 		plan = self.plan,
+		goal = self.goal and require("agent.goal").serialize(self.goal) or nil,
 		pending_inputs = self.pending_inputs,
 		test_command = self.test_command,
 		continuation_options = { tool_scope=self.tool_scope, grep_evidence=self.grep_evidence, intra_turn_compaction=self.intra_turn_compaction, context_compaction_threshold=self.context_compaction_threshold, context_hard_limit=self.context_hard_limit, compaction_keep_recent_tokens=self.compaction_keep_recent_tokens },
@@ -533,6 +539,8 @@ function session:load(path)
 		self.id = create_session_id(self.cwd)
 	end
 	require("agent.background").assert_local(self)
+	self.job_offsets = type(data.job_offsets) == "table" and data.job_offsets or nil
+	self.pending_jobs = type(data.pending_jobs) == "table" and data.pending_jobs or nil
 	self.pending_inputs = type(data.pending_inputs) == "table" and data.pending_inputs or {}
 	self.test_command = data.test_command
 	-- Restore messages
@@ -575,6 +583,11 @@ function session:load(path)
 		self.plan = data.plan
 	else
 		self.plan = nil
+	end
+	if type(data.goal) == "table" then
+		self.goal = require("agent.goal").restore(data.goal)
+	else
+		self.goal = nil
 	end
 	if type(data.last_usage) == "table" then
 		self.last_usage = data.last_usage

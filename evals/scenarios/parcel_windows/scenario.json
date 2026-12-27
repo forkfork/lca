@@ -1,0 +1,8 @@
+{
+  "id": "parcel_windows",
+  "title": "Overnight parcel intake",
+  "prompt": "Our parcel intake closes too soon on overnight shifts. For a depot open 22:30\u201304:15, arrivals at 23:45 and 02:00 should both be accepted. Opening is inclusive and closing exclusive. Equal endpoints mean closed all day. Preserve disabled depots, invalid-time handling and ordinary daytime behavior. Fix the implementation and add a regression in test_arrivals.py that fails on the original. Run python3 -B -m unittest discover -v. Change only the implementation module and that test file.",
+  "timeout_seconds": 180,
+  "grader": "grade.py",
+  "judge": false
+}

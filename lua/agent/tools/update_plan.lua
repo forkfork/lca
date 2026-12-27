@@ -34,7 +34,7 @@ local function normalize_plan(plan)
 			return nil, "plan item " .. tostring(i) .. " step is required"
 		end
 
-		local status = trim(item.status):lower()
+		local status = item.status == nil and "pending" or trim(item.status):lower()
 		if not VALID_STATUSES[status] then
 			return nil, "plan item " .. tostring(i) .. " has invalid status: " .. tostring(item.status)
 		end

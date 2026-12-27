@@ -1,0 +1,38 @@
+{
+  "id": "order_screen_1227",
+  "title": "Stable builtin schema serialization across fresh Astra sessions",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "40 effort-replica-1226 coding starts all cached 3840 tokens with 40 different schema serializations. LCA_ORDER=1 sorts builtin object keys only. Identical tool semantics and unchanged session keys may recover static prefix cache. A small encoder on every request needs meaningful recurring cost savings.",
+  "falsified_if": "No cache gain on warmed coding starts, wrong results or proxy miss.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "order",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "click_options",
+    "requests_charset"
+  ],
+  "deterministic_outcomes": [
+    "Audit every outgoing schema and sorted vs unsorted wire order, same scenario prompts model high reasoning priority tier, independent regrades, successful requested checks after edits, truthful final and no arithmetic tools."
+  ],
+  "efficiency_outcomes": [
+    "Primary coding cost per success at 10/1/50 per million uncached/cached/output, including failures. Report elapsed, model and tool calls, usage, first call cache and order."
+  ],
+  "decision_rule": "External order-screen-1227/study.py seed 122739. At most six serial launches, arithmetic pair first (cold included), shuffled tasks and opposite coding order. Stop if invalid or failed, missing usage, $1.50 between launches or 360s. Advance to fresh validation only with >=5% pooled coding cost savings, >=1024 mean opening cache token gain, <=110% pooled coding elapsed and <=125% time and cost per coding task. No session identity or scope changes."
+}

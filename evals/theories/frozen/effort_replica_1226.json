@@ -1,0 +1,42 @@
+{
+  "id": "effort_replica_1226",
+  "title": "Adaptive effort replication on short coding turns",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "effort-1226/cell-5/transcript.log.jsonl 1:1 and 1:5 used low opening and reporting effort. The screen saved 3.77% overall but those phases were slower. Four net lines and a reversible switch make a repeatable 3% gain (about 0.6 s per 20 s edit) worth testing for explicit opt-in. An explicit high setting must remain high outside the study.",
+  "falsified_if": "Speed improvement below 3%, uncertainty includes zero, inconsistent task medians, failed grade or resource veto. Do not pool the previous screen.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "adaptive",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "click_options",
+    "url_dir",
+    "json_quote",
+    "requests_charset",
+    "parcel_windows"
+  ],
+  "deterministic_outcomes": [
+    "All external grades pass including scope, hidden tests, regressions on original and patched code, requested verification and correct simple response. No false success claims. Regrade each workspace.",
+    "Audit every serialized effort against original request and independent trace of automatic verification successes, identical tool list, high priority Astra and prompt."
+  ],
+  "efficiency_outcomes": [
+    "Primary summed coding elapsed across paired cells. Also report per-task time, model and tool calls, input cached and uncached, output, opening and last request durations, USD proxy 10/1/50 per million uncached/cached/output including failures."
+  ],
+  "decision_rule": "External effort-replica-1226/study.py seed 122624. Fresh sessions, two simple pairs then 4 rounds of 5 shuffled coding pairs (44 serial launches). Per task each arm first twice, order randomly permuted. Same frozen prototype, only LCA_TRIAL_EFFORT=0/1 changes. Base always high. Adaptive low on request one and only the next request after a successful attached check in a complete error-free batch, high otherwise. Stop on invalid protocol, failed grade, missing usage, 1200s or $8 between launches. Require all checks pass, both levels in every adaptive coding cell and >=10 adaptive post-check activations. Primary reduction 1 minus ratio of summed coding times >=3%, lower endpoint of 95% percentile interval above zero (20000 paired bootstrap draws within task seed 122625), faster median paired delta on >=3 tasks. Pooled cost <=105% and each task cost/time <=115% of baseline to bound regressions. Report order, cache and provider time on opening, last and intermediate requests separately. If shifted phases in aggregate slow down, withhold recommendation pending mechanism evidence. At most recommend explicit opt-in; never change the default on these short jobs."
+}

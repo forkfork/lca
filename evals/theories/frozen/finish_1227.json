@@ -1,0 +1,38 @@
+{
+  "id": "finish_1227",
+  "title": "Conditional completion after a checked patch",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "effort-replica-1226/cell-6/transcript.log.jsonl 1:3 passed, then 1:4 cost 3.72s. Optional on_success with a clean requested verbose unittest pass on a sole patch could skip a report-only request. Require 8% (~1.4s per short fix) to justify a new terminal path and output parser.",
+  "falsified_if": "No activation, loss of correctness or verification, or missed efficiency gate.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "finish",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "click_options",
+    "requests_charset"
+  ],
+  "deterministic_outcomes": [
+    "All external grades and regrades, regression on original and fixed, scope, exact requested successful command, honest summary, correct arithmetic. Audit every serialized schema, model, reasoning and prompt. Mocks for errors and unexpected output."
+  ],
+  "efficiency_outcomes": [
+    "Summed coding elapsed primary. Calls, tokens, cache, proxy cost at 10/1/50 per million uncached/cached/output."
+  ],
+  "decision_rule": "External finish-1227/study.py seed 122701. Six serial calls to runner, randomized adjacent arms, arithmetic first. Only LCA_TRIAL_FINISH=1 adds apply_patch.on_success and guarded completion. Stop on failure, invalid protocol, missing usage, first treated coding nonactivation, 360 seconds or $1.75 between runs. Require activation and fewer model calls on both coding tasks, >=8% pooled coding time savings, pooled coding proxy <=105%, each coding time and proxy <=115% to limit regressions. Arithmetic correctness and no tools. Advance only to fresh validation including misleading passes and incomplete tasks."
+}

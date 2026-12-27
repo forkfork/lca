@@ -1,0 +1,39 @@
+{
+  "id": "named_read_1226",
+  "title": "Implicit Python read near one exact symbol",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "grep-fresh-1226 cells 2 and 3 transcript.log.jsonl 1:1 both requested unbounded run.py. Focusing default reads on a unique top-level function named in the user task may reduce returned source without another inference.",
+  "falsified_if": "Poor activation, added calls, incorrect patches, or insufficient input reduction.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "focus",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "metric_fields",
+    "path_prepend"
+  ],
+  "deterministic_outcomes": [
+    "Scope, hidden Python cases and new regression passes on fix and fails on original. Regrade every cell. Verify frozen tools, user request, model and tier on every applicable payload.",
+    "Check exact outgoing focused spans. Explicit offset or limit, ambiguous names and unrelated task text retain the default."
+  ],
+  "efficiency_outcomes": [
+    "Primary summed coding prompt tokens, including cache hits, across all requests. Report per-task uncached, cached, output, elapsed, tools, model responses, 10/1/50 proxy."
+  ],
+  "decision_rule": "External named-read-1226/study.py seed 122620. Six randomized serial paired cells, simple first, 420s or $3 between launches. Stop on failed grade, protocol or missing usage. Switch LCA_NAMED_READ=0/1 only. For implicit reads on Python >160 lines, select unique top-level def named verbatim in task (>=6 characters, <=150 lines), AST range plus two lines, mark slice, distinguish explicit first line in deduplication. Require both focused requests to activate and both grades to pass; >=10% lower total coding input for meaningful context headroom, no added responses per task, pooled elapsed and proxy <=110%, individual cost <=120%. Activation gap inconclusive. One fixture repeats a previous task. Fresh validation only."
+}

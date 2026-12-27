@@ -1,0 +1,41 @@
+{
+  "id": "natural_focus_1226",
+  "title": "Natural tool choice with Python and Lua named reads",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "focus-dependencies-1226 cell-3 transcript.log.jsonl 1:1 and 1:2 needed grep after focused join_options. Test whether a net context benefit survives free tool choice on two Python and two Lua tasks.",
+  "falsified_if": "Low voluntary activation, added responses or meaningful cost/time regressions. Nonuse is counted in the primary comparison.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "focus",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "click_options",
+    "requests_charset",
+    "url_dir",
+    "json_quote"
+  ],
+  "deterministic_outcomes": [
+    "Every graded artifact passes hidden behavior and scope, regression passes on patched source and fails on original. Verify successful requested tests and independent regrade. Simple control correct without tools.",
+    "Audit identical tool lists, priority, high reasoning, task prompts, every serialized request and actual focused markers. No opening instructions. Validate intervention offline for every task and both arms."
+  ],
+  "efficiency_outcomes": [
+    "Primary paired total coding input tokens including cache hits, all assigned cells including nonuse. Report successful exposure per task and pair, tools, model responses, cached/uncached/output, elapsed and cost proxy at 10/1/50 per million."
+  ],
+  "decision_rule": "External natural-focus-1226/study.py. Frozen tree hash covers engine, prompts, fixtures, graders. LCA_NAMED_READ=0/1 only. Same Python rule with Lua compiler ranges for named functions, matching final identifier. Default reads only, unique exact prompt name >=6 characters, file over 160 lines and function <=150. Seed 122622, two randomized serial rounds, simple first then shuffled coding tasks. Adjacent pairs reverse order in round two. 20 launches maximum, 800 seconds, $5 proxy between launches. Halt on failed grade, invalid protocol or missing usage. Advance only to fresh validation with activation on >=4/8 focused coding cells across both languages, >=10% lower pooled coding input, no increase in summed coding responses, pooled cost and time each <=110% and per-task paired cost <=120%. This limits added helper overhead. Report paired wins, ties and losses. Two repeats do not establish adoption. No replacement of failed cells."
+}

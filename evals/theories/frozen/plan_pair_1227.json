@@ -1,0 +1,38 @@
+{
+  "id": "plan_pair_1227",
+  "title": "Checklist and patch pair",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "short-plan-v3-1227/cell-2 1:2 plan and 1:3 edits separate. LCA_PLAN_TRIAL=1 adds to update_plan description only: When ready to edit, send update_plan FIRST and the first independent apply_patch calls immediately after it in the SAME response. The plan is displayed before edits. Do not wait for a plan receipt.",
+  "falsified_if": "No coalescence, plan absent or late, increased calls, efficiency or correctness miss.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "pair",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "multi_location_edit",
+    "existing_codebase_edit"
+  ],
+  "deterministic_outcomes": [
+    "Exact serialized schema, model, effort, prompt and intervention. All artifact grades and regrades, successful documented tests after last edit, honest reports. One successful visible checklist per coding run with task-specific actions and verification. Arithmetic correct without tools."
+  ],
+  "efficiency_outcomes": [
+    "Primary summed coding elapsed. Also total plan step UTF-8 bytes, model calls, tools, tokens, cache, price proxy 10/1/50 per million uncached/cached/output."
+  ],
+  "decision_rule": "External plan-pair-1227/study.py seed 122736, max six launches. Arithmetic first then two shuffled tasks with opposite adjacent arm orders. Stop on invalid outgoing intervention, missing plan, failed grade, missing usage, $1.75 between launches or 360s. Non-use with correct schema is measured. Require both treatments to show exactly one concrete plan covering verification before patch execution in same model response, both controls and treatments to pass all grades and rerun documented tests, fewer pooled coding model requests, pooled elapsed reduction >= 3% for one reversible instruction, pooled coding proxy <=105%, each task time/cost <=115%. Screen only. No pooling."
+}

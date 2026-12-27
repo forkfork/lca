@@ -1,0 +1,29 @@
+{
+  "id": "depth_cache_v2_1227",
+  "title": "Cache breakpoint calibration",
+  "study_kind": "calibration",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "Test exact repeats, append, none + trailing developer, cutoff before last user, earlier native prefix, separate request identity and schema sensitivity at three lengths. Same Astra high with fixture source history from long-general cell 4. No actual tools.",
+  "falsified_if": "Full repeats and appends miss to same extent as cut prefixes.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt"
+  ],
+  "deterministic_outcomes": [
+    "Wire and answer 391 audited per call. Native pairs closed. All replay calls run in new processes."
+  ],
+  "efficiency_outcomes": [
+    "Primary cached fraction. Track all input, output, time, proxy cost incl warming. Diagnostic only."
+  ],
+  "decision_rule": "probe2/study.py seed 122790, 48 sequential in two reversed rounds of calibration requests, $40 and 1400s. First cold, reverse middle ordering. Stop on protocol failure. A >50 percentage point difference between append and cut at two lengths merits direct end-to-end test. No default change from calibration."
+}

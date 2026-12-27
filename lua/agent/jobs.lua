@@ -171,7 +171,7 @@ local function summarize(job)
 	return {
 		id = job.id,
 		name = job.name,
-		command = job.command,
+		command = not job.combined and job.command or nil,
 		cwd = job.cwd,
 		store_cwd = job.store_cwd,
 		pid = job.pid,
@@ -324,7 +324,7 @@ function jobs.signal_group(job, signal)
 		return nil, "process identity unavailable for legacy job; cannot safely signal its group. "
 			.. "Inspect job_status, job logs and `ps -o pid,pgid,lstart,args -p " .. tostring(job.pid)
 			.. "` to identify the original command before stopping it in your process manager. "
-			.. "Start its replacement with job_start to restore managed stopping."
+			.. "Start its replacement with run and yield_ms=0 to restore managed stopping."
 	end
 	local ok, kill_err, code = uv.kill(-tonumber(job.pgid or job.pid), signal)
 	if not ok and code ~= "ESRCH" then return nil, kill_err end
@@ -599,9 +599,15 @@ function jobs.start(args, context)
 	local cwd = path_util.resolve(args.cwd or base_cwd, base_cwd)
 	local store_cwd = base_cwd
 	local id, id_err = jobs.allocate_id(store_cwd)
-	if not id then return nil, id_err end
+	if not id then return nil, id_err, "store_unavailable" end
 
 	local dir = job_dir(store_cwd, id)
+	-- Foreground output may contain sensitive data. Reserve a private
+	-- directory before publishing the command or opening its logs.
+	if context and context.combine_output then
+		local created, create_err = uv.fs_mkdir(dir, tonumber("700", 8))
+		if not created then return nil, create_err, "store_unavailable" end
+	end
 	local stdout = dir .. "/stdout.log"
 	local stderr = dir .. "/stderr.log"
 	local job = {
@@ -618,7 +624,9 @@ function jobs.start(args, context)
 		status = "starting",
 		exit_code = nil,
 		timeout = tonumber(args.timeout),
+		review_at = context and context.review_at,
 		temporary = args.temporary == true,
+		combined = context and context.combine_output or nil,
 		stdout = stdout,
 		stderr = stderr,
 	}
@@ -635,13 +643,16 @@ function jobs.start(args, context)
 		env[#env + 1] = name .. "=" .. value
 	end
 	local current, launch_err = jobs.with_lock(store_cwd, function()
-		local handle, pid_or_err = uv.spawn(lua.executable, {
+		local handle, pid_or_err
+		handle, pid_or_err = uv.spawn(lua.executable, {
 			args = { "-e", supervisor_code },
 			cwd = cwd,
 			detached = true,
 			stdio = { nil, nil, nil },
 			env = #env > 0 and env or nil,
-		})
+		}, function()
+			if not handle:is_closing() then handle:close() end
+		end)
 
 		if not handle then
 			job.status = "failed_to_start"
@@ -893,36 +904,54 @@ function jobs.prune(cwd, opts)
 	}
 end
 
+function jobs.review_due(job, session)
+	return job.review_at and os.time() >= job.review_at
+		and (not session.pending_jobs or session.pending_jobs[job.id] ~= "reviewed")
+end
+
 function jobs.wait(cwd, id, args, context)
+	local ids = type(id) == "table" and id or { id }
+	if #ids == 0 then return nil, "missing job id" end
 	args = args or {}
 	context = context or {}
 	local timeout_ms = math.max(0, math.floor(tonumber(args.timeout) or tonumber(args.timeout_ms) or 30000))
 	local started_ms = uv.hrtime() / 1000000
 	local deadline = started_ms + timeout_ms
-	local next_progress_ms = started_ms
+	local next_progress_ms = started_ms + (context.foreground_ms and 2000 or 0)
 	local job, err
 	while true do
 		-- Tool waits run on the UI thread. Service input and rendering before
 		-- polling again, including cancellation set by this pump.
 		if context.on_wait then context.on_wait() end
 		if context.cancelled and context.cancelled() then
-			return nil, "cancelled waiting for job " .. tostring(id), "cancelled"
+			return nil, "cancelled waiting for job " .. table.concat(ids, ", "), "cancelled"
 		end
-		job, err = jobs.status(cwd, id)
-		if not job then return nil, err end
-		if job.supervisor_lost then return job, nil, "supervisor_lost" end
-		if job.status ~= "starting" and job.status ~= "running" then
-			return job
+		local first
+		for _, target in ipairs(ids) do
+			job, err = jobs.status(cwd, target)
+			if not job then return nil, err end
+			if job.supervisor_lost then return job, nil, "supervisor_lost" end
+			if job.status ~= "starting" and job.status ~= "running" then return job end
+			if args.review and jobs.review_due(job, context.session or context) then
+				return job, nil, "review"
+			end
+			first = first or job
 		end
+		job = first
 		local now_ms = uv.hrtime() / 1000000
 		if context.progress and now_ms >= next_progress_ms then
-			context.progress({ elapsed_ms = math.floor(now_ms - started_ms) })
+			context.progress({
+				elapsed_ms = math.floor(now_ms - started_ms),
+				output_bytes = file_size(job.stdout) + file_size(job.stderr),
+				job_id = job.id, timeout = job.timeout,
+			})
 			next_progress_ms = now_ms + 2000
 		end
 		if now_ms >= deadline then
 			return job
 		end
-		uv.sleep(math.floor(math.max(1, math.min(100, deadline - now_ms))))
+		local poll_ms = job.combined and now_ms - started_ms < 100 and 10 or 100
+		uv.sleep(math.floor(math.max(1, math.min(poll_ms, deadline - now_ms))))
 	end
 end
 

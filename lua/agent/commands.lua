@@ -3,6 +3,8 @@ local context_limits = require("agent.context_limits")
 local jobs = require("agent.jobs")
 
 local HELP = [[
+/goal <objective>     run an autonomous local goal across turns until verified
+/goal status|pause|resume|stop|clear  inspect or control the active goal
 /sandbox [task]       run one task in an AWS MicroVM, then review changes locally
 /sandbox auto [task]  apply clean changes after configured remote verification
 /cloud                move this session to a MicroVM and stay attached
@@ -391,6 +393,120 @@ local function dispatch_test(rest, session, ui, shell_command)
 	if not ok then ui.error(failure) end
 end
 
+local function dispatch_goal(rest, session, ui)
+	local goal = require("agent.goal")
+	local parsed, err = goal.parse_command(rest)
+	if not parsed then
+		ui.error(err)
+		return false
+	end
+	if parsed.action == "status" or parsed.action == "help" then
+		if ui.goal_status then
+			ui.goal_status(session.goal)
+		else
+			ui.block(goal.format_status(session.goal))
+		end
+		return false
+	end
+	if parsed.action == "start" then
+		session.goal = goal.new(parsed.objective, parsed.opts)
+		session:add_user(goal.start_prompt(session.goal))
+		if ui.goal_update then
+			ui.goal_update(session.goal, "goal started · " .. goal.summary_line(session.goal))
+		else
+			ui.muted("goal started · " .. goal.summary_line(session.goal))
+		end
+		return "run"
+	end
+	if parsed.action == "clear" then
+		session.goal = nil
+		if ui.goal_update then
+			ui.goal_update(nil, "goal cleared")
+		else
+			ui.muted("goal cleared")
+		end
+		return false
+	end
+	if not session.goal then
+		ui.error("no goal in this session; start one with /goal <objective>")
+		return false
+	end
+	if parsed.action == "pause" then
+		if session.goal.status ~= "active" then
+			ui.muted("goal is already " .. tostring(session.goal.status))
+			return false
+		end
+		goal.pause(session.goal, "paused by user")
+		if ui.goal_update then
+			ui.goal_update(session.goal, "goal paused · /goal resume to continue")
+		else
+			ui.muted("goal paused · /goal resume to continue")
+		end
+		return false
+	end
+	if parsed.action == "stop" then
+		goal.stop(session.goal, "stopped by user")
+		if ui.goal_update then
+			ui.goal_update(session.goal, "goal stopped")
+		else
+			ui.muted("goal stopped")
+		end
+		return false
+	end
+	if parsed.action == "resume" then
+		if session.goal.status == "completed" then
+			ui.error("goal already completed; use /goal <new objective>")
+			return false
+		end
+		local ok, resume_err = goal.resume(session.goal, parsed.opts, parsed.note)
+		if not ok then
+			ui.error(resume_err)
+			return false
+		end
+		session:add_user(goal.resume_prompt(session.goal, parsed.note))
+		if ui.goal_update then
+			ui.goal_update(session.goal, "goal resumed · " .. goal.summary_line(session.goal))
+		else
+			ui.muted("goal resumed · " .. goal.summary_line(session.goal))
+		end
+		return "run"
+	end
+	if parsed.action == "check" then
+		if parsed.check == false then
+			session.goal.check = nil
+			session.goal.verified = false
+			if ui.goal_update then
+				ui.goal_update(session.goal, "goal verification check cleared")
+			else
+				ui.muted("goal verification check cleared")
+			end
+		else
+			session.goal.check = parsed.check
+			session.goal.verified = false
+			if ui.goal_update then
+				ui.goal_update(session.goal, "goal check set: " .. parsed.check)
+			else
+				ui.muted("goal check set: " .. parsed.check)
+			end
+		end
+		return false
+	end
+	if parsed.action == "budget" then
+		local opts = parsed.opts or {}
+		if opts.max_turns then session.goal.max_turns = opts.max_turns end
+		if opts.max_minutes then session.goal.max_minutes = opts.max_minutes end
+		if opts.max_tokens then session.goal.max_tokens = opts.max_tokens end
+		local suffix = session.goal.status == "limited" and " · use /goal resume to continue" or ""
+		if ui.goal_update then
+			ui.goal_update(session.goal, "goal budget updated · " .. goal.summary_line(session.goal) .. suffix)
+		else
+			ui.muted("goal budget updated · " .. goal.summary_line(session.goal) .. suffix)
+		end
+		return false
+	end
+	return false
+end
+
 function commands.dispatch(line, session, ui)
 	if line:sub(1,1)=="!" then dispatch_test(trim(line:sub(2)),session,ui,true);return false end
 	local name, rest = line:match("^/([^%s]+)%s*(.*)$")
@@ -401,6 +517,8 @@ function commands.dispatch(line, session, ui)
 
 	if name == "help" then
 		ui.block(HELP)
+	elseif name == "goal" then
+		return dispatch_goal(rest, session, ui)
 	elseif name == "test" then
 		dispatch_test(rest, session, ui)
 	elseif name == "status" then

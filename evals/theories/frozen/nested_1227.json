@@ -1,0 +1,38 @@
+{
+  "id": "nested_1227",
+  "title": "Nested conditional source patch",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "pair-1227/cell-3 1:2 sent a standalone regression. Replace the two-call protocol with an optional then_fix object on a standalone test patch (LCA_PAIR=1). Execute source update only after the named failure and preserve both results for review. Require 8% (~1.4s/edit) to justify nested execution and parsing.",
+  "falsified_if": "No paired activation, missing check evidence, failed grades, no call reduction or efficiency miss.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "pair",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "click_options",
+    "requests_charset"
+  ],
+  "deterministic_outcomes": [
+    "All grades and regrades pass, requested command, actual first failure then pass in the same paired batch, both observations visible in a following model request, honest final, no extra scope. Audit schemas, prompts, model and effort."
+  ],
+  "efficiency_outcomes": [
+    "Summed coding elapsed primary. Calls, tokens, cache, proxy cost at 10/1/50 per million uncached/cached/output."
+  ],
+  "decision_rule": "External nested-1227/study.py seed 122728. Six serial runs at most, simple first then randomized tasks and adjacent arms. Stop at invalid protocol, failed grade, first paired coding nonactivation, missing usage, 360s or $1.75 between launches. Require both coding tasks activate and save at least one model request each, >=8% reduction in summed coding elapsed, pooled coding proxy <=105%, each coding time and cost <=115% to bound regressions. Simple arithmetic correct without tools. Advance only to fresh validation."
+}

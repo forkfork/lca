@@ -1,0 +1,38 @@
+{
+  "id": "on_demand_1227",
+  "title": "On-demand hosted search via a native activation tool",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "Previous no-web-search screen and validation measured 4435 extra tool tokens on opening and 11.7% cost savings on opted-in work. Try full functionality without a user switch. TRIAL=local exposes enable_web_search on ordinary Codex sessions then restores normal tools on activation. Prior scope restrictions unchanged. Anticipate one extra round on research tasks.",
+  "falsified_if": "Unreachable hosted search or small coding savings unlikely to pay for added research overhead.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "requests_charset",
+    "parcel_windows"
+  ],
+  "deterministic_outcomes": [
+    "Confirm mock activation and scope isolation. Only final tool differs on local work. All coding grades and requested verification, progress and truthful reporting required. Research traffic requires separate validation."
+  ],
+  "efficiency_outcomes": [
+    "Primary coding cost per success at 10/1/50 per million uncached/cached/output, including failures. Report elapsed, model and tool calls, usage, first call cache and order."
+  ],
+  "decision_rule": "web-on-demand-1227/study.py seed 122753, 6 randomized serial cells, $1.5 between launches with headroom, 360s. Require all grades, no unnecessary activation, >=10% pooled coding cost savings and both cheaper, time <=115% overall and <=130% per task. Advance only to mixed validation accounting for search frequency, latency and quality. Stop on failure or invalidity."
+}

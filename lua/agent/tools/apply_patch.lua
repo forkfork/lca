@@ -59,7 +59,16 @@ function M.prepare(args, context)
   return { type = 'update_file', path = args.path, target = target, original = original, content = candidate.content }, nil
 end
 
+local function cancellation(context)
+  if context and type(context.cancelled) == 'function' and context.cancelled() == true then
+   return { is_error = true, summary = 'cancelled', content = 'Patch cancelled before changing the target file.' }
+  end
+end
+
 function M.commit(plan, context)
+  -- Syntax checks and directory creation can process cancellation while waiting.
+  local stopped = cancellation(context)
+  if stopped then return stopped end
   if plan.type == 'delete_file' then
    local ok, err = os.remove(plan.target)
    if not ok then return failure(err) end
@@ -69,6 +78,8 @@ function M.commit(plan, context)
    local content = plan.content
    local made, mkdir_error = pcall(shell.capture, 'mkdir -p ' .. shell.quote(plan.target:match('^(.*)/[^/]*$')), context.executor)
    if not made then return failure(mkdir_error) end
+   stopped = cancellation(context)
+   if stopped then return stopped end
    -- Exclusive creation also rejects dangling symlinks and targets appearing during validation.
    local fd, open_error = uv.fs_open(plan.target, 'wx', 438) -- 0666, filtered by the process umask
    if not fd then return failure('File changed or cannot be created: ' .. tostring(open_error)) end

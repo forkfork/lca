@@ -188,8 +188,7 @@ race between the last read and the write.
 tools discovered at startup. Local tool names are stable:
 
 ```text
-ls read find grep apply_patch write run update_plan
-job_start job_status job_output job_stop job_wait
+ls read find grep apply_patch write run wait stop update_plan
 ```
 
 `parallel.execute_batch` splits requested tools into two groups:

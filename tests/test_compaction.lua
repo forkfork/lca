@@ -192,6 +192,60 @@ run_test("only tool-heavy updates use a concise handoff", function()
 	end
 end)
 
+run_test("large Astra checkpoints preserve the prefix and all checkpoints disable tool selection", function()
+	local providers = require("agent.providers")
+	local core = require("agent.core")
+	local codex = require("agent.providers.codex")
+	local json = require("agent.util.json")
+	local load, complete = providers.load, core.complete_logged
+	local function capture(model, bytes, scope)
+		local history = { { role = "user", text = string.rep("a", bytes) } }
+		local session = {
+			model = model, tool_scope = scope, id = "same-session", reasoning_effort = "high",
+			get_system_prompt = function() return "Original instructions\n\nOriginal guidance" end,
+		}
+		local body
+		providers.load = function() return {} end
+		core.complete_logged = function(_, request)
+			body = json.decode(codex._request_body(request))
+			return { text = "Summary" }
+		end
+		local ok, result = pcall(compaction.generate_summary, history, "Earlier evidence", session)
+		providers.load, core.complete_logged = load, complete
+		assert(ok, result)
+		assert_eq(result, "Summary")
+		assert_eq(#history, 1)
+		return body
+	end
+
+	local model = "gpt-6.3-astra"
+	local body = capture(model, 48000)
+	assert_eq(body.instructions, "Original instructions")
+	assert_eq(body.input[1].content[1].text, "Original guidance")
+	assert_eq(body.input[2].content[1].text, string.rep("a", 48000))
+	assert_contains(body.input[3].content[1].text, "Earlier evidence")
+	assert_contains(body.input[3].content[1].text, "Preserve unfinished obligations")
+	assert_eq(body.input[4].role, "developer")
+	assert_contains(body.input[4].content[1].text, "summarization assistant")
+	assert_eq(body.tool_choice, "none")
+	assert_eq(body.reasoning.effort, "high")
+	local small = capture(model, 47996)
+	assert_eq(#small.input, 1)
+	assert_eq(small.tool_choice, "none")
+	local other = capture("other", 48000)
+	assert_eq(#other.input, 1)
+	assert_eq(other.tool_choice, "none")
+	local web = capture(model, 48000, "web_only")
+	assert_eq(web.tool_choice, "none")
+	assert_eq(#web.tools, 1)
+	assert_eq(web.tools[1].type, "web_search")
+	local scoped = capture(model, 48000, "local_only")
+	assert_eq(#scoped.input, 1)
+	assert_eq(scoped.tool_choice, "none")
+	for _, tool in ipairs(scoped.tools) do assert(tool.type ~= "web_search") end
+	assert_eq(capture(model, 48000, "none").tools, nil)
+end)
+
 run_test("summary prompt includes recent turn ast evidence", function()
 	local prompt = compaction._build_summary_prompt(
 		{

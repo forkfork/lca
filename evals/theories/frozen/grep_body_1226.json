@@ -1,0 +1,39 @@
+{
+  "id": "grep_body_1226",
+  "title": "Bounded automatic definition expansion in grep",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "vk-index-1226-v2/cell-4 and cell-5 transcript.log.jsonl 1:1-2 searched and then read src/util.c. Including the matched definition may remove a source discovery round trip.",
+  "falsified_if": "No response reduction after activation, or correctness or resource veto. Nonuse is insufficient evidence.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "body",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "valkey_util",
+    "parcel_windows"
+  ],
+  "deterministic_outcomes": [
+    "Control correct without tools, independently regrade scoped fixes with original and patched regression and hidden behavior",
+    "Identical tools and verified model, priority tier and prompt on wire. Inspect actual returned grep ranges before crediting activation."
+  ],
+  "efficiency_outcomes": [
+    "Primary summed coding model calls. Report elapsed, tools, follow-up reads, input, cached, output and 10/1/50 proxy per million uncached/cached/output."
+  ],
+  "decision_rule": "External grep-body-1226/study.py. Freeze one engine, seed 122617, six randomized paired serial launches, simple first. Toggle only LCA_GREP_BODY 0/1: source_evidence.lua adds up to two matched definitions per file <=70 lines and <=4200 estimated bytes plus 2-line context, same 20k total cap. Stop on invalid protocol, failed grades, missing usage, 420 seconds or $3.50 proxy between launches. Advance only if all pass, a target body demonstrably reaches a treatment request, that task saves a response and a follow-up target read, total coding responses fall >=1, no task gains responses, aggregate proxy and elapsed each <=110% and per-task proxy <=120% of baseline (tolerate modest context for fewer round trips). Screen only. No production changes."
+}

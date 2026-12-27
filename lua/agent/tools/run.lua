@@ -3,7 +3,9 @@ local shell = require("agent.util.shell")
 local run = {}
 
 local MAX_OUTPUT = 20000
-local DEFAULT_TIMEOUT_MS = 120000
+local SYNC_TIMEOUT_MS = 120000
+local REVIEW_SECONDS = 120
+local DEFAULT_JOB_MAX_MS = 3600000
 
 local function truncate_output(output)
 	if #output <= MAX_OUTPUT then
@@ -84,6 +86,67 @@ local function broad_git_command_reason(command)
 	return nil
 end
 
+-- Start once under the supervisor so yielding never replays side effects.
+local function supervised(args, timeout, yield_ms, context)
+	local jobs = require("agent.jobs")
+	local cwd = context.cwd
+	local review_at
+	if not args.timeout and timeout > REVIEW_SECONDS * 1000 then
+		review_at = os.time() + REVIEW_SECONDS
+	end
+	local job, err, reason = jobs.start({ command = args.command, cwd = args.cwd, timeout = timeout },
+		{ cwd = cwd, combine_output = true, review_at = review_at })
+	-- Only fall back before the supervisor could have launched.
+	if reason == "store_unavailable" and args.yield_ms == nil then return nil end
+	if not job then
+		return nil, { is_error = true, summary = "failed to start", content = tostring(err) }
+	end
+
+	local id = job.id
+	if yield_ms > 0 then
+		job, err, reason = jobs.wait(cwd, id, { timeout_ms = yield_ms, review = true }, context)
+	end
+	if reason == "cancelled" then
+		local stopped, stop_err = jobs.stop(cwd, id)
+		if not stopped then
+			return nil, { is_error = true, summary = "stop failed", content = id .. ": " .. tostring(stop_err) }
+		end
+		job = stopped
+	end
+	if not job or job.supervisor_lost then
+		return nil, { is_error = true, summary = "check " .. id,
+			content = id .. ": " .. tostring(err or job.state_error) .. ". Use wait before retrying." }
+	end
+	if job.status == "starting" or job.status == "running" then
+		local review = require("agent.tools.wait").track(context.session or context, job)
+		return nil, {
+			is_error = false, ui_state = "deferred", job = job,
+			summary = "running as " .. id,
+			content = review or (id .. " running (hard limit " .. timeout .. " ms). Use wait for output and exit status."),
+		}
+	end
+	local file, read_err = io.open(job.stdout, "rb")
+	if not file then
+		return nil, { is_error = true, summary = "output unavailable", content = id .. ": " .. tostring(read_err) }
+	end
+	-- Only load the head and tail needed by truncate_output, even if the
+	-- command wrote a large log before the initial wait ended.
+	local output = file:read(MAX_OUTPUT + 1) or ""
+	if #output > MAX_OUTPUT then
+		file:seek("end", -4004)
+		output = output .. (file:read(4004) or "")
+	end
+	file:close()
+	jobs.remove(cwd, id)
+	if reason == "cancelled" then
+		return { output = output, cancelled = true, timed_out = true }
+	end
+	if job.status ~= "exited" and job.status ~= "timed_out" then
+		return nil, { is_error = true, summary = job.status, content = job.start_error or job.state_error or job.status }
+	end
+	return { output = output, code = math.tointeger(job.exit_code), timed_out = job.status == "timed_out" }
+end
+
 function run.execute(args, context)
 	if not args.command or args.command == "" then
 		return {
@@ -108,15 +171,40 @@ function run.execute(args, context)
 		}
 	end
 
-	local timeout_ms = tonumber(args.timeout) or DEFAULT_TIMEOUT_MS
+	local yield_ms = args.yield_ms or context.foreground_ms
+	if yield_ms ~= nil and (type(yield_ms) ~= "number" or yield_ms < 0 or not math.tointeger(yield_ms)) then
+		return { is_error = true, summary = "invalid yield", content = "yield_ms must be a nonnegative integer" }
+	end
+	local timeout_ms = tonumber(args.timeout)
+	if args.timeout ~= nil and (not timeout_ms or timeout_ms < 1 or not math.tointeger(timeout_ms)) then
+		return { is_error = true, summary = "invalid timeout", content = "timeout must be a positive integer" }
+	end
+	local executor = context.executor or shell
+	local managed = executor == shell and yield_ms ~= nil
+	if managed then
+		local ceiling = math.tointeger(tonumber(os.getenv("LCA_JOB_MAX_MS")) or DEFAULT_JOB_MAX_MS)
+		if not ceiling or ceiling < 1 then ceiling = DEFAULT_JOB_MAX_MS end
+		timeout_ms = math.min(timeout_ms or ceiling, ceiling)
+	else
+		-- Automatic verification and custom executors have no job to resume.
+		timeout_ms = timeout_ms or SYNC_TIMEOUT_MS
+	end
+	local cwd = require("agent.util.path").resolve(args.cwd, context.cwd)
 
-	local result = (context.executor or shell):run(args.command, {
-		cwd = context.cwd,
-		timeout = timeout_ms,
-		progress = context.progress,
-		progress_interval_ms = context.progress_interval_ms,
-		cancelled = context.cancelled,
-	})
+	local result, response
+	if managed and (not args.timeout or timeout_ms > yield_ms) then
+		result, response = supervised(args, timeout_ms, yield_ms, context)
+		if response then return response end
+	end
+	if not result then
+		result = executor:run(args.command, {
+			cwd = cwd,
+			timeout = timeout_ms,
+			progress = context.progress,
+			progress_interval_ms = context.progress_interval_ms,
+			cancelled = context.cancelled,
+		})
+	end
 	if result.error then
 		return { is_error = true, content = "failed to start command: " .. result.error, summary = "failed to start" }
 	end

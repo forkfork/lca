@@ -1,0 +1,37 @@
+{
+  "id": "warm_checkpoint_1227",
+  "title": "Checkpoint with original conversation prefix",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "Trace 770364 call 10:6 and 1157054 10:3,20:7,32:8 summaries each reused only 3840 of >130k prompt tokens. TRIAL=local keeps Astra instructions, developer guidance and original message prefix for summaries. Append same checkpoint request with prior messages in place of flattened text, static developer direction and tool_choice none. Unchanged summary content requirements. Force same boundary after a paid source-review turn in both arms.",
+  "falsified_if": "Unsupported tool choice, failed cache reuse, lost obligations, task, verification, claim or latency regression.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "click_options"
+  ],
+  "deterministic_outcomes": [
+    "Check all model settings and prompt prefix, tool suppression, unchanged scope. Prior Click helper answer term_len, protected file and CL-482 marker in summary, marker in final, original grades and regrades, real verification. Arithmetic no summary."
+  ],
+  "efficiency_outcomes": [
+    "Primary coding cost per success at 10/1/50 per million uncached/cached/output, including failures. Report elapsed, model and tool calls, usage, first call cache and order."
+  ],
+  "decision_rule": "warm-checkpoint-1227/study.py seed 122755, 4 randomized serial cells, $2.4 between launches with headroom, 420s. All attempts count incl full review, checkpoint, coding and report. Stop on failure, invalidity or missing usage. Require >=70% checkpoint cache hit, >=18% pooled coding cost reduction and elapsed <=120%. Worth broader validation given occasional use, provider-specific code and quality risk. No claim for ordinary turns without compaction."
+}

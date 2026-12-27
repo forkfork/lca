@@ -1,0 +1,42 @@
+{
+  "id": "raw_validation_1227",
+  "title": "One range per contiguous read",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "no-search-validation-1227 cell-2 call 1:5 replays every line number including 755 total source lines by completion. TRIAL=local encodes contiguous labels once in model result header, leaves display, byte limits and source intact. Frequent small reversible protocol change.",
+  "falsified_if": "Read absent, source altered, quality regression or resource gates missed.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "parcel_windows",
+    "valkey_util",
+    "ambiguous_bug_investigation",
+    "missing_approval",
+    "requests_charset",
+    "multifile_order_cancellation_fixed_tests"
+  ],
+  "deterministic_outcomes": [
+    "Verify each successful outgoing read against original line-by-line result and range, unchanged other tools, tests after final edit, independent grade, truthful final and progress."
+  ],
+  "efficiency_outcomes": [
+    "Primary coding cost per success at 10/1/50 per million uncached/cached/output, including failures. Report elapsed, model and tool calls, usage, first call cache and order."
+  ],
+  "decision_rule": "raw-validation-1227/study.py seed 122754. Two shuffled rounds, random order per task reversed in second round. 28 launches $6.7 threshold with reserves, 1800s. Controls excluded. All pass, equivalent verification, progress and claims. At least 7/10 coding treatments with nonempty reads. Both rounds cheaper and >=3% pooled coding proxy savings with >=3 of 5 cheaper task totals, lower 2.5th percentile >0 for 20000 hierarchical paired bootstrap draws resampling tasks then pairs, seed 122754. Pooled time <=110% and bootstrap 97.5th percentile time ratio <=115%. No per-task totals >125% of baseline cost or >130% time. Modest gate given short stateless formatting change, unchanged UI and wide applicability. No material regression in correctness, ability to locate source or issue patches. Stop on invalid or failed grade."
+}

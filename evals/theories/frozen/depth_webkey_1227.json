@@ -1,0 +1,29 @@
+{
+  "id": "depth_webkey_1227",
+  "title": "Hosted search evidence serialization crossover",
+  "study_kind": "calibration",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "The user-role evidence copy is reencoded across processes in different orders. Hold the native search item constant and permute only the evidence JSON key order, independently of session affinity.",
+  "falsified_if": "Full repeats and appends miss to same extent as cut prefixes.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt"
+  ],
+  "deterministic_outcomes": [
+    "Wire and answer 391 audited per call. Native pairs closed. All replay calls run in new processes."
+  ],
+  "efficiency_outcomes": [
+    "Primary cached fraction. Track all input, output, time, proxy cost incl warming. Diagnostic only."
+  ],
+  "decision_rule": "webkey/study.py diagnostic 2 rounds of 3 calls on 31k fresh prefixes, 300s $3. Product 391, no tool activity, all fields equivalent and exact normalized input for stable. Require >50 point stable gain over permuted both rounds. Stop invalidity, no adoption. No runtime canonicalization unless historical misses justify."
+}

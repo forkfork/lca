@@ -19,11 +19,12 @@ local options = {
 local function usage()
 	io.stderr:write([[
 Usage:
-  lua bin/repl.lua [--model model] [--tui-effect drift|mycelium|cytoplasm|ink|duet|contours|squall|nightfall|kaomoji|auto] [--tool-stage|--no-tool-stage] [--credentials path] [--reasoning effort] [--service-tier tier] [--transcript path]
+  lua bin/repl.lua [--no-web-search] [--model model] [--tui-effect drift|mycelium|cytoplasm|ink|duet|contours|squall|nightfall|kaomoji|auto] [--tool-stage|--no-tool-stage] [--credentials path] [--reasoning effort] [--service-tier tier] [--transcript path]
 ]])
 	os.exit(2)
 end
 
+local no_web_search = false
 local index = 1
 while index <= #arg do
 	if arg[index] == "--resume" then
@@ -32,6 +33,9 @@ while index <= #arg do
 	elseif arg[index] == "--credentials" then
 		options.credentials_path = arg[index + 1]
 		index = index + 2
+	elseif arg[index] == "--no-web-search" then
+		no_web_search = true
+		index = index + 1
 	elseif arg[index] == "--model" then
 		options.model = assert(arg[index + 1], "--model requires a model id")
 		index = index + 2
@@ -70,6 +74,16 @@ if options.resume_path then
     options.reasoning_effort=options.reasoning_effort or data.reasoning_effort
     options.service_tier=options.service_tier or data.service_tier
     for key,value in pairs(data.continuation_options or {}) do options[key]=value end
+end
+
+if no_web_search then
+	-- A resumed session may already disallow local tools.
+	local scope = options.tool_scope
+	if scope == "web_only" or scope == "none" then
+		options.tool_scope = "none"
+	else
+		options.tool_scope = "local_only"
+	end
 end
 
 local login = require("agent.login")

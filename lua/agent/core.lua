@@ -65,6 +65,7 @@ local function research_build_request(text)
 end
 
 local READ_ONLY_TOOLS = {
+	index = true,
 	find = true,
 	grep = true,
 	job_output = true,
@@ -94,7 +95,7 @@ local function dependency_safe_prefix(batch, cwd)
 	local mutated = {}
 	for index, tc in ipairs(batch) do
 		local target = file_target(tc, cwd)
-		if tc.name == "read" and target and mutated[target] then
+		if (tc.name == "read" or tc.name == "index") and target and mutated[target] then
 			local prefix = {}
 			for i = 1, index - 1 do prefix[i] = batch[i] end
 			return prefix, #batch - index + 1, target
@@ -634,6 +635,9 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 	while step < max_tool_steps do
 		step = step + 1
 		if control.before_step then control.before_step(session) end
+		for _, notice in ipairs(require("agent.tools.wait").notices(session)) do
+			add_harness_notice(session, notice)
+		end
 		-- Check for cancellation
 		if is_cancelled() then
 			log_separator("CANCELLED BY USER")
@@ -950,7 +954,7 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 					local started_ns = tool_started_ns[event_id]
 					if started_ns then event.duration_ms = math.floor((observed_ns - started_ns) / 1000000) end
 					tool_started_ns[event_id] = nil
-					if MUTATING_TOOLS[event.name] or event.name:match("^job_") or (event.result and event.result.is_error) then
+					if MUTATING_TOOLS[event.name] or event.name == "wait" or event.name == "stop" or event.name:match("^job_") or (event.result and event.result.is_error) then
 						log("\n--- TOOL RESULT: %s ---", event.name)
 						log("is_error: %s", tostring(event.result and event.result.is_error))
 						log("summary: %s", tostring(event.result and event.result.summary))
@@ -976,6 +980,7 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 				cwd = session.cwd,
 				session = session,
 				recent_read_keys = recent_read_keys(session),
+				foreground_ms = 5000,
 				cancelled = is_cancelled,
 				on_wait = on_wait,
 			}, batch_on_tool)
@@ -984,7 +989,7 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 
 			local verify_index, check_result
 			local verify_command = control.verify_command
-			if (verify_command or not session.tool_scope) and not is_cancelled() and total_tool_executions < max_tool_steps then
+			if (verify_command or not session.tool_scope or session.tool_scope == "local_only") and not is_cancelled() and total_tool_executions < max_tool_steps then
 				verify_index = verification.after(batch, batch_results, FILE_MUTATION_TOOLS, READ_ONLY_TOOLS)
 			end
 			if verify_index and not verify_command then

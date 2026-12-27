@@ -23,6 +23,8 @@ local tools = {
 	job_start = job_start,
 	job_status = job_status,
 	job_stop = job_stop,
+	stop = job_stop,
+	wait = require("agent.tools.wait"),
 	job_wait = job_wait,
 	ls = ls,
 	read = read,
@@ -30,6 +32,10 @@ local tools = {
 	update_plan = update_plan,
 	write = write,
 }
+
+if os.getenv("LCA_INDEX") == "1" then
+	tools.index = require("agent.tools.index")
+end
 
 local mcp_tools = {}
 function registry.get(name)
@@ -51,7 +57,8 @@ function registry.is_valid(name)
 end
 
 function registry.names()
-	local names = { "ls", "read", "find", "grep", "apply_patch", "write", "run", "job_start", "job_status", "job_output", "job_stop", "job_wait", "update_plan" }
+	local names = { "ls", "read", "find", "grep", "apply_patch", "write", "run", "wait", "stop", "update_plan" }
+	if tools.index then names[#names + 1] = "index" end
 	for _, t in ipairs(mcp_tools) do
 		names[#names + 1] = "mcp__" .. t._server .. "__" .. t.name
 	end
@@ -74,8 +81,11 @@ local function object_schema(properties, required)
 end
 
 local native_tool_specs = {
+	index = { "Outline Lua/Python/C symbols with line ranges before selective reads. Optional filter matches names by substring.", object_schema({
+		path = { type = "string" }, filter = { type = "string" },
+	}, { "path" }) },
 	ls = { "List directory entries.", object_schema({ path = { type = "string", description = "Directory path; defaults to the working directory." } }) },
-	read = { "Read a focused text-file slice with line numbers.", object_schema({
+	read = { "Read a focused text-file slice with its line range.", object_schema({
 		path = { type = "string" }, offset = { type = "integer", minimum = 1 }, limit = { type = "integer", minimum = 1, maximum = 300 },
 	}, { "path" }) },
 	find = { "List files recursively.", object_schema({
@@ -92,23 +102,17 @@ local native_tool_specs = {
 	write = { "Create or overwrite a file, creating parent directories when needed.", object_schema({
 		path = { type = "string" }, content = { type = "string", description = "Complete literal file content." },
 	}, { "path", "content" }) },
-	run = { "Execute a bounded shell command and return combined stdout and stderr.", object_schema({
-		command = { type = "string" }, timeout = { type = "integer", minimum = 1, description = "Timeout in milliseconds; default 120000." },
+	run = { "Execute once. Returns combined output or a running id for wait. Use yield_ms=0 for background work.", object_schema({
+		command = { type = "string" }, cwd = { type = "string" },
+		yield_ms = { type = "integer", minimum = 0, description = "Initial wait in ms (default 5000)." },
+		timeout = { type = "integer", minimum = 1, description = "Optional hard limit in ms. Otherwise review at 2 min." },
 	}, { "command" }) },
-	job_start = { "Start a durable background command and return its job id and persistent name. All job tools accept either in the id field. Stdout and stderr are captured automatically; monitor them with job_wait, or inspect tails/search with job_output. Avoid redirecting output to separate files unless the task requires those files, since redirected output is absent from job tails.", object_schema({
-		command = { type = "string" }, cwd = { type = "string" }, timeout = { type = "integer", minimum = 1 }, temporary = { type = "boolean" },
-	}, { "command" }) },
-	job_status = { "Inspect a durable background job.", object_schema({ id = { type = "string" }, cwd = { type = "string" } }, { "id" }) },
-	job_output = { "Read bounded output from a durable background job.", object_schema({
-		id = { type = "string" }, cwd = { type = "string" }, stream = { type = "string", enum = { "stdout", "stderr" } },
-		tail = { type = "integer", minimum = 1 }, offset = { type = "integer", minimum = 0 }, limit = { type = "integer", minimum = 1 }, search = { type = "string" },
-	}, { "id" }) },
-	job_stop = { "Stop a durable background job process group.", object_schema({ id = { type = "string" }, cwd = { type = "string" } }, { "id" }) },
-	job_wait = { "Wait up to 30 seconds by default, returning early on completion. Returns status, exit code when available, and bounded stdout/stderr. Pass returned stdout_offset/stderr_offset on the next wait to read only new bytes (initially 0). Explicit tail selects recent lines instead. Waiting remains cancellable and does not stop the job.", object_schema({
-		id = { type = "string" }, cwd = { type = "string" }, timeout_ms = { type = "integer", minimum = 0, description = "Wait deadline in milliseconds; default 30000. Use 0 to inspect immediately." },
-		stdout_offset = { type = "integer", minimum = 0 }, stderr_offset = { type = "integer", minimum = 0 },
-		limit = { type = "integer", minimum = 1, maximum = 20000, description = "Maximum bytes per stream; default 20000. Advance returned offsets to drain remaining output, including after exit." }, tail = { type = "integer", minimum = 1 }, stream = { type = "string", enum = { "stdout", "stderr" } },
-	}, { "id" }) },
+	wait = { "Wait up to 30s for id or first completion among ids. Returns status and new output. Repeat for more. Tail/search inspect immediately without advancing.", object_schema({
+		id = { type = "string" }, ids = { type = "array", items = { type = "string" }, minItems = 1, maxItems = 10 },
+		yield_ms = { type = "integer", minimum = 0, description = "0 checks immediately." },
+		tail = { type = "integer", minimum = 1 }, search = { type = "string" },
+	}, {}) },
+	stop = { "Stop a running command and its process group.", object_schema({ id = { type = "string" } }, { "id" }) },
 	update_plan = { "Create or replace the execution checklist. For substantial work, plan concrete changes and how to verify them. First gather one bounded inspection batch; avoid generic inspection steps. Call this at most once; the harness closes the checklist with the final answer. Use at most one in_progress item.", object_schema({
 		plan = { type = "array", items = object_schema({ step = { type = "string" }, status = { type = "string", enum = { "pending", "in_progress", "completed" } } }, { "step", "status" }) },
 	}, { "plan" }) },
@@ -151,7 +155,6 @@ You have native tools for inspecting files, editing code, running commands, mana
 - Prefer targeted find/grep/read calls. Do not re-read content already returned unless it may have changed.
 - For edits, reuse source already visible in this conversation when it gives enough context for the edit. Inspect missing or uncertain context with read or grep. Use apply_patch with contextual diff hunks. Read/grep line numbers are display labels: omit them from patch content. Make the smallest coherent change and run focused verification.
 - Batch independent inspection calls when useful. Do not call read and apply_patch/write for the same file in parallel.
-- Use run for bounded commands and job_start for servers, watchers, or long-running commands.
 - For work with several genuinely dependent phases, gather one bounded initial inspection batch, then create one short execution plan with concrete changes and how to verify them. Avoid generic plan steps such as “inspect repository structure.” Skip plans for trivial requests.
 - For small, fully specified builds, proceed directly from inspection to implementation and verification, even when several files are involved. When a plan is useful and the first edits are already determined, issue the plan and edits in the same response.
 - Minimize model round trips without guessing across dependencies. In each response, call every independent tool whose arguments are already known.
