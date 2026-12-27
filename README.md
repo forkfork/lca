@@ -453,6 +453,12 @@ The terminal shows up to three command rows above the input. Long foreground
 commands appear on the first progress update and keep their row if they move
 into the background. Each row shows the command, status, elapsed time and,
 where space allows, output size and the hard deadline.
+During a blocking wait the footer identifies the job or shows how many jobs
+are being watched for the first completion. Ctrl-C cancels the turn and leaves
+those background jobs running. On single commands and waits, six seconds of
+unchanged output samples can show a quiet interval where space permits.
+Silent commands may still be working. A count beside the input shows requests
+queued for a later turn. Queuing a request does not interrupt the current one.
 Press Ctrl-T to inspect recent output, Tab to switch tools and Ctrl-T to close.
 Use `/jobs` for the list, `/job-output job_1` to print recent output or
 `/job-stop job_1` to stop a command.

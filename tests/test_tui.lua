@@ -135,6 +135,51 @@ test("tools active clock advances between progress events and stops at completio
 	assert_eq(state:display_model_phase(110), "reviewing results")
 end)
 
+test("blocked waits identify the target and distinguish silence from first completion", function()
+	for _, multiple in ipairs({ false, true }) do
+		local now = 0
+		local state = tui.State.new({ clock = function() return now end })
+		local app = tui.App.new({ state = state, backend = fake_backend({ width = 100 }) })
+		app.busy = true
+		local args = multiple and { ids = { "job_1", "job_2" } } or { id = "job_1" }
+		state:tool_event(start("w", "wait", args))
+		local function progress(seconds, bytes)
+			now = seconds
+			state:tool_event({ name = "wait", phase = "progress", call_id = "w", args = args,
+				progress = { elapsed_ms = seconds * 1000, output_bytes = bytes, job_id = "job_1" } })
+			app:render()
+			return app.renderer.previous:plain_line(app.frame.status_row)
+		end
+		assert_contains(progress(2, 0), multiple and "first of 2" or "Waiting: job_1")
+		local line = progress(8, 0)
+		assert_contains(line, "Ctrl-C cancels turn only")
+		assert_eq(line:find("no new output 6s", 1, true) ~= nil, not multiple)
+		assert_eq(progress(10, 19):find("no new output"), nil)
+		state:tool_event(finish("w", "wait", args, { summary = "done" }))
+		app:render()
+		assert_eq(app.renderer.previous:plain_line(app.frame.status_row):find("Waiting:"), nil)
+	end
+end)
+
+test("queued input count survives cancellation without exposing text or covering the goal", function()
+	local app = tui.App.new({ backend = fake_backend() })
+	app.input = tui.Input.new(app.editor)
+	app.busy, app.session_badge = true, "goal 2/8"
+	app:feed_input("private request\r")
+	app:feed_input("next draft")
+	app:render()
+	local divider = app.renderer.previous:plain_line(app.frame.divider_row)
+	assert_contains(divider, "goal 2/8")
+	assert_contains(divider, "1 queued")
+	assert_eq(divider:find("private"), nil)
+	assert_contains(app.renderer.previous:plain_line(app.frame.input_row), "next draft")
+	app:feed_input(string.char(3))
+	assert_eq(app.cancel_requested, true)
+	assert_eq(table.remove(app.submitted, 1), "private request")
+	app:render()
+	assert_eq(app.renderer.previous:plain_line(app.frame.divider_row):find("queued"), nil)
+end)
+
 test("long foreground run uses one live row through completion or handoff", function()
 	for _, outcome in ipairs({ "done", "handoff", "timed out", "cancelled" }) do
 		local now = 100

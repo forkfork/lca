@@ -83,6 +83,27 @@ local function response_text(value, limit)
 	return table.concat(result) .. "\n…"
 end
 
+-- Report only observed changes in output volume. Silence is not a stall.
+local function command_footer(tool, now, width)
+	if not tool or not tool.elapsed_ms then return end
+	local quiet = tool.output_changed_ms and (tool.elapsed_ms - tool.output_changed_ms) / 1000
+	local detail = quiet and quiet >= 6 and not tool.multi_wait and ("no new output " .. math.floor(quiet) .. "s")
+	local text
+	if tool.wait_target then
+		local elapsed = math.floor(math.max(0, now - tool.started_at))
+		text = "Waiting: " .. tool.wait_target .. " " .. elapsed .. "s"
+		if detail and #text + #detail + 34 <= width then text = text .. " · " .. detail end
+		text = text .. " · Ctrl-C cancels turn only"
+	elseif tool.name == "run" and detail then
+		text = "Running · " .. detail .. " · Ctrl-C cancel turn"
+	else
+		return
+	end
+	if lcatui.width.string(text) + 19 <= width then text = text .. " · Ctrl-T inspect" end
+	if tool.wait_target and lcatui.width.string(text) + 11 <= width then text = text .. " · /jobs" end
+	return text
+end
+
 local function basename(value)
 	value = tostring(value or "")
 	return value:match("([^/]+)$") or value
@@ -693,6 +714,14 @@ function State:tool_event(event)
 		if not tool then return nil end
 		local progress = type(event.progress) == "table" and event.progress or {}
 		tool.elapsed_ms = tonumber(progress.elapsed_ms)
+		if tool.name == "wait" and progress.job_id then
+			local ids = event.args and event.args.ids
+			tool.wait_target = ids and #ids > 1 and ("first of " .. #ids) or compact_text(progress.job_id, 15)
+			tool.multi_wait = ids and #ids > 1
+		end
+		if progress.output_bytes ~= nil and (not tool.output_changed_ms or tool.output_bytes ~= progress.output_bytes) then
+			tool.output_changed_ms = tool.elapsed_ms
+		end
 		tool.output_bytes = tonumber(progress.output_bytes) or 0
 		tool.output_chunks = tonumber(progress.output_chunks) or 0
 		tool.result = format_duration((tool.elapsed_ms or 0) / 1000)
@@ -2194,6 +2223,13 @@ function App:draw()
 	if self.session_badge then
 		screen:write(divider_row, 3, " " .. self.session_badge .. " ", rgb(255, 153, 0, { "bold" }), math.max(0, width - 4))
 	end
+	if #self.submitted > 0 then
+		local queued = " " .. #self.submitted .. " queued "
+		local col = width - #queued - 1
+		if col > 5 + lcatui.width.string(self.session_badge or "") then
+			screen:write(divider_row, col, queued, rgb(105, 222, 222, { "bold" }))
+		end
+	end
 	screen:write(input_row, 2, "input › ", rgb(105, 222, 222, { "bold" }), width - 2)
 	for index, line in ipairs(input_lines) do
 		screen:write(input_row + index - 1, 10, line, rgb(224, 219, 229), width - 10)
@@ -2202,7 +2238,8 @@ function App:draw()
 	local status = self.busy and "working · Ctrl-C cancels · input may be queued"
 		or "listening · Enter submits · Ctrl-D exits"
 	status = self.input_hint or status
-	local active_count = #self.state:active_tools()
+	local active_tools = self.state:active_tools()
+	local active_count = #active_tools
 	if active_count > 0 then status = status .. " · " .. tostring(active_count) .. " tools active" end
 	if self.tool_stage and #staged_tools > 0 then
 		local resolved = 0
@@ -2214,7 +2251,11 @@ function App:draw()
 	elseif notice then status = compact_text(notice.text, math.max(20, width - #status - 8)) .. " · " .. status end
 	local fps_label = self.fps and (tostring(math.floor(self.fps + 0.5)) .. " fps") or "-- fps"
 	local footer = "LCA · " .. self.effect .. " · " .. displayed_phase .. " · " .. fps_label .. " · " .. status
-	if frame.job_count > 0 and not (self.input_hint or focus_status or notice) then
+	local unobstructed = not (self.input_hint or focus_status or notice)
+	local command = self.busy and unobstructed and active_count == 1 and command_footer(active_tools[1], state_now, width)
+	if command then
+		footer = command
+	elseif frame.job_count > 0 and unobstructed then
 		local running, background = 0, false
 		for _, row in ipairs(frame.job_rows) do
 			if not row.finish then running = running + 1 end
