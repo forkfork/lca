@@ -219,7 +219,10 @@ for setup, lifetime limits, recovery, and what gets uploaded.
 
 ## Install
 
-### Standalone Linux x86_64
+Binary releases and signed updates target Linux x86_64 and ARM64 only.
+On macOS, build from source and rebuild to update. See the macOS instructions below.
+
+### Standalone Linux (x86_64 and ARM64)
 
 `make standalone` builds, tests and installs `~/.local/bin/lca`. If that
 directory is on your PATH, run `lca` to start the newly installed version.
@@ -238,7 +241,7 @@ TUI uses libuv for terminal detection, sizing and raw mode. It needs no `stty`.
 See [external commands](docs/external-commands.md) for host tools used by
 project indexing, file tools, shell jobs, providers and optional integrations.
 
-To build from source on Linux x86_64, use Python 3.12+, curl, GNU Make,
+To build from source on either Linux architecture, use Python 3.12+, curl, GNU Make,
 a C toolchain, Perl and CMake (plus binutils for the smoke test):
 
 ```sh
@@ -256,14 +259,14 @@ Use `lca update --check` to verify the latest signed GitHub release,
 `lca update` to install it, or `lca rollback` to restore the previous binary.
 No background checks run. Set `LCA_UPDATE_PUBLIC_KEY=` when building to opt out.
 See [release builds](docs/releases.md) for the Linux compatibility build,
-signing, offline updates, rollback and experimental native targets.
+signing, offline updates and rollback.
 
 ### LuaRocks installation
 
 The LuaRocks build needs Lua 5.5, LuaRocks, a POSIX terminal, a C compiler, and OpenSSL 3+
 development headers and libraries.
 
-### macOS
+### macOS (build from source)
 
 Install the Xcode command-line tools and the Homebrew prerequisites, then build
 with Homebrew's OpenSSL prefix rather than an architecture-specific path:

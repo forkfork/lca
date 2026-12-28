@@ -6,8 +6,12 @@ release artifacts, run `make portable-builder` (Docker, network required),
 then `make portable` (network disabled). This builds separately under
 `build/standalone/portable/lca`, checks for glibc requirements above 2.36
 and runs the smoke tests in Debian 12. It does not replace the host install.
-The base image is pinned; apt packages are not frozen. Linux ARM64 and native
-macOS ARM64/x86_64 are experimental configurations, not validated releases.
+The base image is pinned; apt packages are not frozen.
+
+Publish binaries and signed updates for `linux-x86_64` and `linux-arm64` only.
+Test each artifact on its target architecture before publishing. macOS is
+source-only: users rebuild to update. Neither Apple Silicon nor Intel Mac
+builds are required for a Linux release.
 
 ## Signed releases
 
@@ -18,7 +22,7 @@ builder. Back it up encrypted offline before publishing. Distribute the first
 binary through an authenticated channel; it establishes trust for later updates.
 
 From a reviewed release checkout, use the same strictly increasing positive
-sequence for all platforms. Never reuse a published sequence for a new build.
+sequence for both Linux targets. Never reuse a published sequence for a new build.
 Example for the first Linux release on the signing host:
 
 ```sh
