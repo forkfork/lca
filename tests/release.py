@@ -1,5 +1,7 @@
 """Build two disposable releases. Never install or use a real signing key."""
 from http.server import BaseHTTPRequestHandler, HTTPServer
+import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -75,6 +77,29 @@ end
             if seq == '1':
                 shutil.copy2(artifact, exe)
         run('python3', 'scripts/sign-release.py', artifact, private, bundle)
+        # A non-executable fixture ensures cross-signing never runs the input.
+        info = json.loads(subprocess.check_output([artifact, '--build-info']))
+        info['target'] = 'linux-arm64'
+        arm = root / 'arm'
+        arm.write_bytes(b'\x7fELF\x02\x01' + bytes(12) + b'\xb7\x00return ' +
+                        json.dumps(json.dumps(info, sort_keys=True)).encode())
+        receipt = root / 'build-info.json'
+        record = dict(info=info, sha256=hashlib.sha256(arm.read_bytes()).hexdigest())
+        receipt.write_text(json.dumps(record))
+        signed = root / 'signed-arm'
+        sign = ['python3', 'scripts/sign-release.py', arm, private, signed, '--arm64-info', receipt]
+        run(*sign)
+        assert (signed / 'github/lca-linux-arm64').read_bytes() == arm.read_bytes()
+        run('openssl', 'pkeyutl', '-verify', '-pubin', '-inkey', public, '-rawin',
+            '-in', signed / 'manifest.json', '-sigfile', signed / 'manifest.sig')
+        info['sequence'] += 1
+        receipt.write_text(json.dumps(record))
+        p = subprocess.run(sign, capture_output=True, timeout=10)
+        assert p.returncode and b'metadata mismatch' in p.stderr, p.stderr
+        arm.write_bytes(arm.read_bytes() + b'!')
+        p = subprocess.run(sign, capture_output=True, timeout=10)
+        assert p.returncode and b'checksum mismatch' in p.stderr, p.stderr
+        print('PASS ARM64 cross-signing and receipt mismatch rejection')
         before = exe.read_bytes()
         Feed.redirect = 'https://example.org/'
         p = subprocess.run([exe, 'update'], capture_output=True, timeout=10)

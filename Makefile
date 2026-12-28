@@ -26,7 +26,10 @@ test:
 
 check: local test
 
-.PHONY: standalone-fetch standalone standalone-test portable portable-builder
+.PHONY: standalone-fetch standalone standalone-test portable portable-builder release-arm64
+release-arm64:
+	python3 scripts/release-arm64.py
+
 portable-builder:
 	docker build -t lca-builder:bookworm - < scripts/portable.Dockerfile
 

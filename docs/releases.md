@@ -23,14 +23,42 @@ binary through an authenticated channel; it establishes trust for later updates.
 
 From a reviewed release checkout, use the same strictly increasing positive
 sequence for both Linux targets. Never reuse a published sequence for a new build.
-Example for the first Linux release on the signing host:
+On the signing host, commit and push `main`, then tag that commit locally.
+Use the next unused version and sequence (examples below). Both builds use
+the tag at HEAD. Set a common build timestamp for both machines:
 
 ```sh
-LCA_RELEASE_SEQUENCE=1 make portable
-python3 scripts/sign-release.py build/standalone/portable/lca \
-  "$HOME/.config/lca/signing/release.pem" build/standalone/release-1
-lca update --check build/standalone/release-1
+git tag v0.1.21
+export LCA_RELEASE_SEQUENCE=3
+export SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)
+make portable
+make release-arm64
 ```
+
+`make release-arm64` uses SSH alias `pi` and the existing `~/git/lca` clone.
+It requires a clean `main` on the Pi, fetches `origin/main`, checks it matches
+the local commit, and fast-forwards without resetting local work. The Pi
+needs the native build prerequisites and Git access to the repository.
+It verifies dependencies, builds and smoke-tests natively, then this machine
+downloads and checks the binary against the Pi's SHA-256 and build metadata.
+It won't replace an existing output directory, install, sign or publish.
+
+Sign both artifacts here. Trust the Pi as a builder: the receipt checks for
+transfer errors and mismatched artifacts, not a compromised build machine.
+Never copy the private key to the Pi.
+
+```sh
+dir=build/standalone/$(git describe --tags --exact-match)
+key="$HOME/.config/lca/signing/release.pem"
+python3 scripts/sign-release.py build/standalone/portable/lca \
+  "$key" "$dir/x86"
+python3 scripts/sign-release.py "$dir/arm64/lca-linux-arm64" \
+  "$key" "$dir/arm" --arm64-info "$dir/arm64/build-info.json"
+lca update --check "$dir/x86"
+```
+
+Check the signed `arm` bundle with `lca update --check` on the Pi as well.
+Push the release tag after verification.
 
 Upload only the three files from `github/` per target to a draft GitHub
 Release on `forkfork/lca`. Publish as latest only after checking every target.
@@ -40,9 +68,7 @@ use `lca-TARGET`, `lca-TARGET.manifest.json` and `lca-TARGET.manifest.sig`.
 `lca update` installs it. Neither runs automatically. A missing asset fails
 closed. No GitHub credential is required.
 
-On the signing host, `python3 scripts/sign-release.py EXECUTABLE PRIVATE_KEY NEW_DIRECTORY`
-runs the trusted native executable to read its metadata, then signs a manifest
-with OpenSSL. Transfer the whole directory. `lca update --check DIRECTORY`
+For offline use, transfer the signed bundle directory. `lca update --check DIRECTORY`
 verifies the signature, target, newer sequence and executable digest without
 installing. `lca update DIRECTORY` additionally runs a staged compatibility
 check and atomically replaces the executable. Restart to use it. `lca rollback`

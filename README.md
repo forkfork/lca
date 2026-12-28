@@ -12,6 +12,12 @@ The model brings the reasoning. LCA provides the working environment: files,
 tools, conversation state, background jobs, and a readable account of what happened.
 Use it to understand a codebase, make a change, and check the result.
 
+**[Install LCA](#install)** · [Start working](#start-working) · [Providers and models](#providers-and-models)
+
+While LCA works, press **Ctrl-T** to inspect a tool, use `/steer` to correct
+the current turn, or press Enter to queue a follow-up. For longer tasks,
+use `/goal` to set a completion check and `/jobs` to see running commands.
+
 ## Why
 
 LCA is a place to experiment with coding-agent harness ideas that feel too
@@ -168,6 +174,10 @@ tasks. Other workloads may behave differently.
 
 ## Let a session keep working in the cloud
 
+The standalone binary needs the optional [MicroVM host client](microvm/README.md)
+configured through `LCA_BACKGROUND_COMMAND` for these commands. Local
+[background jobs](#durable-command-jobs) need neither AWS nor the host client.
+
 LCA runs locally by default. Two reasons to move work to an AWS MicroVM are
 to keep a long task running while your laptop is off and to limit which
 credentials a project script can access.
@@ -224,24 +234,42 @@ On macOS, build from source and rebuild to update. See the macOS instructions be
 
 ### Standalone Linux (x86_64 and ARM64)
 
-`make standalone` builds, tests and installs `~/.local/bin/lca`. If that
-directory is on your PATH, run `lca` to start the newly installed version.
-Installation atomically replaces the previous executable or symlink, leaving
-running sessions and any linked LuaRocks launcher intact. Override the install
-directory with `LCA_BINDIR`.
-The single executable includes Lua, LCA, luv/libuv, cjson and OpenSSL.
-No Lua installation, LuaRocks, compiler, headers or Lua environment setup is
-needed to run it. `lca --licenses` prints bundled notices.
-The TUI shows the executable's UTC build date (`YYYY-MM-DD`) at startup.
-Set `SOURCE_DATE_EPOCH` at build time to use a fixed Unix timestamp instead.
+Download the binary from the [latest release](https://github.com/forkfork/lca/releases/latest)
+and compare its SHA-256 with the release notes before installing. The
+v0.1.20 binaries require glibc 2.34 or newer and system CA certificates.
 
-Use a compatible glibc system with a POSIX terminal and system CA certificates
-under `/etc/ssl`. Build on the oldest glibc you intend to support. The local
-TUI uses libuv for terminal detection, sizing and raw mode. It needs no `stty`.
-See [external commands](docs/external-commands.md) for host tools used by
-project indexing, file tools, shell jobs, providers and optional integrations.
+| `uname -m` | Download |
+| --- | --- |
+| `x86_64` | `lca-linux-x86_64` |
+| `aarch64` | `lca-linux-arm64` |
 
-To build from source on either Linux architecture, use Python 3.12+, curl, GNU Make,
+Run these commands in the download directory, changing the filename for ARM64:
+
+```sh
+mkdir -p "$HOME/.local/bin"
+install -m 755 lca-linux-x86_64 "$HOME/.local/bin/lca"
+"$HOME/.local/bin/lca" doctor
+```
+
+If `~/.local/bin` is on your `PATH`, run `lca` from your project directory.
+Otherwise use `~/.local/bin/lca`. See [Start working](#start-working) for login.
+
+```sh
+lca update --check  # verify the latest signed release without installing
+lca update          # install it, then restart LCA
+lca rollback        # restore the previous binary saved by lca update
+```
+
+Updates are manual. `lca --version` shows the revision, UTC build date,
+platform and release sequence. `lca --build-info` prints JSON including
+the dependency lock, and `lca --licenses` prints the bundled notices.
+
+The binary includes Lua. You can run it without installing a development
+toolchain. Your project's build and test commands still need their usual tools.
+
+### Build the standalone binary from source
+
+On either Linux architecture, use Python 3.12+, curl, GNU Make,
 a C toolchain, Perl and CMake (plus binutils for the smoke test):
 
 ```sh
@@ -252,12 +280,13 @@ make standalone-test   # alternatively, build and test without installing
 
 Keep `build/standalone/archives` for offline builds. Remove
 `build/standalone/deps` to rebuild dependencies after a toolchain change.
-Use `lca --version` for the revision, UTC date, platform and release sequence,
-`lca --build-info` for JSON including the dependency lock, or `lca doctor`
-for local diagnostics. Standalone builds embed the project public key.
-Use `lca update --check` to verify the latest signed GitHub release,
-`lca update` to install it, or `lca rollback` to restore the previous binary.
-No background checks run. Set `LCA_UPDATE_PUBLIC_KEY=` when building to opt out.
+Build on the oldest glibc you intend to support. Set `SOURCE_DATE_EPOCH`
+to fix the UTC build date shown at startup.
+
+`make standalone` atomically replaces `~/.local/bin/lca` after tests pass,
+leaving running sessions and any linked LuaRocks launcher intact. Override
+the directory with `LCA_BINDIR`. Builds embed the project public key by
+default. Set `LCA_UPDATE_PUBLIC_KEY=` when building to disable updates.
 See [release builds](docs/releases.md) for the Linux compatibility build,
 signing, offline updates and rollback.
 
@@ -317,9 +346,8 @@ For a checkout, select it with (for example)
 
 ### From a checkout
 
-Patch interpretation runs entirely in Lua; it needs no Python interpreter or SDK.
-For a checkout, install Python 3 for the build/test scripts and the prerequisites
-above, then:
+Install the prerequisites above and Python 3 for the build and test scripts.
+From the repository root, run:
 
 ```bash
 make local
@@ -365,6 +393,10 @@ lca login
 lca
 ```
 
+On a headless machine, open the printed login URL in a browser on another
+device. If the local callback fails, wait for LCA's prompt and paste the final
+redirect URL or code into the terminal running `lca login`.
+
 Credentials are stored in `~/.lca-credentials.json`. Start in the project you want
 to work on, then ask for an explanation, a change, or a focused investigation.
 
@@ -392,6 +424,13 @@ Codex hosted search from each request to reduce input cost. The setting
 persists when you resume that session. Local tools, patch checks and MCP
 remain available. Shell and MCP tools can still access the network.
 Leave the flag off for tasks that may need hosted search.
+
+### Editing and verification
+
+When LCA stages patches to several files together, it checks them before
+writing. If a write fails, it attempts to restore the files already changed
+in that batch. A failing test is different: the edits stay in place so the
+model can inspect the failure and fix it.
 
 Ask for a fix in ordinary language. When the model knows a fast local check,
 it can attach the command to the last patch and see the result with the edit.
@@ -425,6 +464,7 @@ archived under `.lca-sessions/`. Resuming keeps the launch model and credentials
 | Control | Purpose |
 | --- | --- |
 | `/steer <correction>` | Redirect an active TUI turn before its next local batch |
+| `/jobs`, `/job-output job_1`, `/job-stop job_1` | List local jobs, inspect output, or stop a command |
 | `/goal <objective>` | Run a durable local goal across turns until verified (`status`, `pause`, `resume`, `stop`, `clear`, `--turns`, `--minutes`, `--tokens`, `--check`) |
 | `/help`, `/status` | Commands and current session state |
 | `/reasoning` | Reasoning settings |
@@ -604,8 +644,7 @@ For GPT-6.3 Astra, regular Codex requests keep the opening paragraph in
 to improve prompt cache reuse. This happens during serialization, so saved
 history and compaction summaries retain their existing format.
 
-The Responses transport uses WebSockets by default, with HTTPS/SSE fallback.
-To force HTTPS/SSE:
+LCA uses WebSockets by default and falls back to HTTPS/SSE. To force HTTPS/SSE:
 
 ```bash
 LCA_CODEX_WEBSOCKET=0 lca
@@ -697,6 +736,10 @@ make rock    # pack the rock
 On Linux, also run `python3 tests/test_tui_pty.py` with the LuaRocks environment
 loaded for real-terminal polling, backpressure, transcript writes, and clean exit.
 After terminal polling changes, restart LCA in a fresh terminal.
+
+To investigate the latest run from a checkout, start with
+`python3 scripts/inspect-trace.py --failures`. For a failed job, check its
+exit status as well as the result of the tool that inspected it.
 
 Raw logs persist under `$XDG_STATE_HOME/lca/logs` (default `~/.local/state/lca/logs`).
 Each readable `lca-*.log` has an append-only `.log.jsonl` with run/turn/call IDs,

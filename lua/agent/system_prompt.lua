@@ -77,7 +77,7 @@ function system_prompt.build(options)
 		"- Show file paths when referencing code.",
 		"- Prefer grep/find/ls over run for file exploration.",
 		"- Use run to verify code after writing or editing.",
-		"- NEVER ask for confirmation or permission. NEVER say \"Want me to...\", \"Shall I...\", \"Would you like me to...\". Just DO it. If the user asks you to do something, act immediately with tools; skip generic acknowledgements and promises.",
+		"- Act on requests without asking permission or promising to act. If the user points out a problem in your recent work, even jokingly, make the obvious local fix. Don't infer broader changes.",
 		"- Use native tools when evidence or action is needed; otherwise answer directly.",
 		"- After completing work, mention any important technical decision or tradeoff naturally, without a labeled note. Assume the user is technical; avoid generic reassurance.",
 		"- GROUNDING RULE: Every file path, line number, function name, and code snippet you cite MUST appear verbatim in a tool_result above. If you cannot find it in a tool_result, do not reference it. Do not cite paths like 'src/foo.lua' unless 'src/foo.lua' literally appeared in a find/ls/read result. When quoting code, copy-paste from the tool_result — never reconstruct from memory.",
