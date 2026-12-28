@@ -19,7 +19,8 @@ Usage:
 
 Standalone builds:
   lca --version | --build-info | --licenses | doctor
-  lca update [--check] DIRECTORY | rollback   (requires a trusted build key)
+  lca update [--check] [DIRECTORY]   GitHub Releases or a signed local bundle
+  lca rollback                       restore the previous executable
 
 Use --thorough for one extra check against your requirements after edits.
 Use --no-web-search for self-contained tasks to omit Codex hosted search.

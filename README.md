@@ -251,9 +251,12 @@ Keep `build/standalone/archives` for offline builds. Remove
 `build/standalone/deps` to rebuild dependencies after a toolchain change.
 Use `lca --version` for the revision, UTC date, platform and release sequence,
 `lca --build-info` for JSON including the dependency lock, or `lca doctor`
-for local diagnostics. Development builds have no trusted update key.
+for local diagnostics. Standalone builds embed the project public key.
+Use `lca update --check` to verify the latest signed GitHub release,
+`lca update` to install it, or `lca rollback` to restore the previous binary.
+No background checks run. Set `LCA_UPDATE_PUBLIC_KEY=` when building to opt out.
 See [release builds](docs/releases.md) for the Linux compatibility build,
-signed offline updates, rollback and experimental native targets.
+signing, offline updates, rollback and experimental native targets.
 
 ### LuaRocks installation
 

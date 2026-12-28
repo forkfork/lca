@@ -1,5 +1,6 @@
 """Generate a preload registry with readable Lua traceback paths."""
 from datetime import UTC, datetime
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -22,16 +23,18 @@ def generate(out, lua, ssl, luv, cjson, target, packages):
     sequence = int(os.environ.get('LCA_RELEASE_SEQUENCE', '0'))
     if not 0 <= sequence < 2**31:
         raise SystemExit('Invalid release sequence')
-    public = os.environ.get('LCA_UPDATE_PUBLIC_KEY')
+    public = os.environ.get('LCA_UPDATE_PUBLIC_KEY', 'scripts/release-public.pem')
     key = Path(public).read_text() if public else ''
     if public and not re.fullmatch(r'-----BEGIN PUBLIC KEY-----\n[A-Za-z0-9+/=\n]+-----END PUBLIC KEY-----\s*', key):
         raise SystemExit('Expected a PEM public key')
     info = dict(product='lca', version=os.environ.get('LCA_REVISION') or revision(),
                 date=built.date().isoformat(), target=target, sequence=sequence,
-                dependencies=packages, updates=bool(key))
+                dependencies=packages, updates=bool(key),
+                update_key_sha256=hashlib.sha256(key.encode()).hexdigest() if key else None)
     modules = {
         'lca.bootstrap': 'scripts/embedded.lua',
         'lca.update': 'scripts/update.lua',
+        'lca.feed': 'scripts/feed.lua',
         'lca.main': 'bin/lca',
         'lca.command.repl': 'bin/repl.lua',
         'lca.command.run': 'bin/agent.lua',

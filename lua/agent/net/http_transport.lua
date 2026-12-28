@@ -100,6 +100,9 @@ function Connection:read_controlled(phase)
 		end
 		self.last_progress_at = current
 		self.response_bytes = self.response_bytes + #chunk
+		if self.limits.response_bytes and self.response_bytes > self.limits.response_bytes then
+			self:fail("limit", "response too large", phase)
+		end
 		return chunk
 	end
 	if err ~= "closed" then self:fail("read", err, phase) end
@@ -225,9 +228,10 @@ function Connection:next_body_chunk(headers)
 		if content_length == 0 then
 			return nil
 		end
-		local data = self:read_exact(content_length, "body")
-		headers["content-length"] = "0"
-		self.content_length_remaining = 0
+		local size = math.min(content_length, self.limits.read_size or content_length)
+		local data = self:read_exact(size, "body")
+		self.content_length_remaining = content_length - size
+		headers["content-length"] = tostring(self.content_length_remaining)
 		self.body_chunks = (self.body_chunks or 0) + 1
 		self.last_body_chunk_bytes = #data
 		self.last_body_chunk_at = now()

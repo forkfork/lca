@@ -1,4 +1,4 @@
--- Offline releases. The verification key is embedded, never supplied by the bundle.
+-- The verification key is embedded, never supplied by the bundle or feed.
 local uv = require('luv')
 local crypto = require('agent.crypto')
 local json = require('cjson')
@@ -57,8 +57,10 @@ return function(args)
     end
     local rollback = args[1] == 'rollback'
     local check = args[2] == '--check'
-    assert(rollback and #args == 1 or not rollback and #args == (check and 3 or 2),
-        'usage: lca update [--check] DIRECTORY | lca rollback')
+    local index = check and 3 or 2
+    local dir = args[index]
+    assert(rollback and #args == 1 or not rollback and #args <= index and
+        (not dir or not dir:match('^%-')), 'usage: lca update [--check] [DIRECTORY] | lca rollback')
     local exe = assert(uv.exepath())
     local lock <close> = assert(require('agent.file_lock').acquire(exe .. '.update.lock'))
     local current = read(exe, limit)
@@ -72,14 +74,21 @@ return function(args)
         data, sequence = saved:sub(start), tonumber(seq)
         assert(digest(data) == hash, 'damaged rollback snapshot')
     else
-        local dir = args[check and 3 or 2] .. '/'
-        local manifest = read(dir .. 'manifest.json', 16384)
-        assert(crypto.verify_ed25519(key, manifest, read(dir .. 'manifest.sig', 64)), 'invalid release signature')
+        local function asset(name, max)
+            if dir then return read(dir .. '/' .. name, max) end
+            return require('lca.feed')(info.target, name, max)
+        end
+        local manifest = asset('manifest.json', 16384)
+        assert(crypto.verify_ed25519(key, manifest, asset('manifest.sig', 64)), 'invalid release signature')
         local release = json.decode(manifest)
         assert(release.product == 'lca' and release.target == info.target, 'wrong release target')
         sequence = assert(math.tointeger(release.sequence))
+        if not dir and sequence == info.sequence and release.sha256 == digest(current) then
+            print('Already up to date: release ' .. sequence)
+            return
+        end
         assert(sequence > info.sequence and sequence < 2^31, 'not a newer release')
-        data = read(dir .. 'lca', limit)
+        data = asset('lca', limit)
         assert(digest(data) == release.sha256, 'release checksum mismatch')
         if check then print('Verified release ' .. sequence); return end
     end

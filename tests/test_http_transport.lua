@@ -241,6 +241,17 @@ test("bad chunk size rejected", function()
 	assert(err.kind == "chunked")
 end)
 
+test("bounded release downloads", function()
+	local result, err, body = request("HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\nabcdef", {
+		limits = { read_size = 2, response_bytes = 100 },
+	})
+	assert(result and not err and body == "abcdef")
+	result, err = request("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nffff\r\n" .. string.rep("x", 200), {
+		limits = { response_bytes = 100 },
+	})
+	assert(not result and err.kind == "limit")
+end)
+
 test("header limit", function()
 	local result, err = request("HTTP/1.1 200 OK\r\nX-Big: " .. string.rep("x", 200) .. "\r\n\r\n", {
 		limits = { header_bytes = 32 },
