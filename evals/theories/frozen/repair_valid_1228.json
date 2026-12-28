@@ -1,0 +1,38 @@
+{
+  "id": "repair_valid_1228",
+  "title": "One bounded review after a false completion with a failed required check",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "After a real regression patch from a stored fixture fails its required automatic check and a scripted mistaken complete marker, TRIAL=local sends a bounded review instead of pausing for /goal resume. Baseline simulates immediate manual resume. Live continuations only, fixed scopes.",
+  "falsified_if": "Any premature success, missing marker, wrong scope, extra review, or missing test evidence.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "requests_charset",
+    "json_quote"
+  ],
+  "deterministic_outcomes": [
+    "Real red before handoff, decision, outgoing request, grade and independent regrade, command exits, final marker."
+  ],
+  "efficiency_outcomes": [
+    "All live work at 10/1/50 per million input/cached/output. Elapsed includes scripted setup, no human delay."
+  ],
+  "decision_rule": "Seed 122842, 2 randomized rounds reversing second, 12 attempts, $4 between runs, 1200s. Require one fewer manual resume per treatment with all red and green tests, no new failures, actual successful verification, both arms complete. Coding cost and elapsed each <=130% pooled, <=2 extra calls per pair. Stop on failure. Adopt only after repeated recovery with adversarial offline controls. No general reach claim."
+}

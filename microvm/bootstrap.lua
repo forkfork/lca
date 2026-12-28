@@ -1,17 +1,13 @@
 -- Lifecycle readiness only. LCA starts later from AWS's shell, with fresh TLS
 -- state and credentials. No model, RPC, workspace or execution service here.
-local socket = require("socket")
-local server = assert(socket.bind("0.0.0.0", 9000))
-print("LCA environment ready; waiting for AWS shell ingress")
-io.stdout:flush()
-while true do
-    local client = assert(server:accept())
-    client:settimeout(5)
-    local request = client:receive("*l") or ""
-    for _ = 1, 64 do
-        local header = client:receive("*l")
-        if not header or header == "" then break end
-    end
+local serve = require("agent.net.local_http")
+serve({
+    host = "0.0.0.0", port = 9000, client_ms = 5000,
+    ready = function()
+        print("LCA environment ready; waiting for AWS shell ingress")
+        io.stdout:flush()
+    end,
+}, function(request)
     local method, path = request:match("^(%S+) (%S+)")
     local ready = method == "POST" and
         path == "/aws/lambda-microvms/runtime/v1/ready"
@@ -22,7 +18,5 @@ while true do
             require('agent.background').atomic(root..'/resumed.json',{time=os.time()})
         end
     end
-    local status = (ready or resumed) and "200 OK" or "404 Not Found"
-    client:send("HTTP/1.1 " .. status .. "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
-    client:close()
-end
+    return (ready or resumed) and "200 OK" or "404 Not Found"
+end)

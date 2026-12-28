@@ -11,8 +11,8 @@ local tui_effects = require("agent.tui_effects")
 local river_divider = require("agent.river_divider")
 local RiverTrace = require("agent.river_trace")
 local json = require("agent.util.json")
-local socket = require("socket")
 local uv = require("luv")
+local function monotonic_seconds() return uv.hrtime() / 1e9 end
 local lcatui = require("agent.ui")
 
 local tui = {}
@@ -200,7 +200,7 @@ function State.new(opts)
 		flywheel = nil,
 		input = "",
 		cursor = 0,
-		clock = opts.clock or socket.gettime,
+		clock = opts.clock or monotonic_seconds,
 	}, State)
 end
 
@@ -1645,7 +1645,7 @@ function App.new(opts)
 		size_provider = opts.size_provider,
 		logged_size = nil,
 		logged_layout = nil,
-		last_frame = socket.gettime(),
+		last_frame = monotonic_seconds(),
 		fps_clock = opts.fps_clock or uv.hrtime,
 		fps_intervals = 0,
 		last_resize = 0,
@@ -1672,7 +1672,7 @@ function App.new(opts)
 end
 
 function App:_size()
-	local now = socket.gettime()
+	local now = monotonic_seconds()
 	if self.backend.refresh_size and now - self.last_resize >= 0.5 then
 		self.backend:refresh_size()
 		self.last_resize = now
@@ -1816,7 +1816,7 @@ function App:advance(frame_dt)
 	if self.state.flywheel and not flywheel then self.state.flywheel = nil end
 	if notice and notice.created_at and state_now - notice.created_at > 8 then notice = nil end
 	local flow = self:_flow_for(width, world_rows)
-	local now = socket.gettime()
+	local now = monotonic_seconds()
 	local dt = frame_dt == nil and clamp(now - self.last_frame, 0, 0.1) or frame_dt
 	self.last_frame = now
 	local user_typing = self.editor:text() ~= ""
@@ -2808,7 +2808,7 @@ function App:stop_io()
 end
 
 function App:drive_frame()
-	local now = socket.gettime()
+	local now = monotonic_seconds()
 	local elapsed = clamp(now - self.last_frame, 0, 0.12)
 	local ok, err = pcall(function() self:render(elapsed > 0 and elapsed or FRAME_SECONDS) end)
 	if not ok then
@@ -2821,6 +2821,25 @@ end
 function App:pump()
 	uv.run("nowait")
 	if self.fatal_error then error(self.fatal_error) end
+end
+
+-- Only consume a contiguous prefix. Never leapfrog queued prompts or commands.
+function App:take_steering(session)
+	local changed = false
+	while self.submitted[1] do
+		local note = self.submitted[1]:match("^/steer%s+(%S.*)$")
+		if not note then break end
+		table.remove(self.submitted, 1)
+		self:commit_user("/steer " .. note)
+		session:add_user(note)
+		if goal.is_active(session.goal) then goal.record_steering(session.goal, note) end
+		changed = true
+	end
+	if changed then
+		if self.on_queue then self.on_queue(self.submitted) end
+		self.state:notice("Correction received · reconsidering")
+	end
+	return changed
 end
 
 function App:next_submission()
@@ -3025,6 +3044,9 @@ function tui.run(options)
 	local result, err = tui.with_terminal(app.terminal, app.renderer, function()
 		local record_path = options.record_path or os.getenv("LCA_TUI_RECORD")
 		if record_path and record_path ~= "" then app:start_recording(record_path) end
+		if package.lca_embedded then
+			app:commit_lines({ "LCA · build " .. require("lca.build_date") })
+		end
 		app.state:notice(options.session and "session resumed locally" or "fresh session · /resume restores the last session for this project")
 		app.session_badge = goal.badge(session.goal)
 		if session.goal and session.goal.status == "paused" then
@@ -3063,6 +3085,10 @@ function tui.run(options)
 				app.state.prompt = compact_text(line, 240)
 				app.state.model_phase = "running command"
 				app:drive_frame()
+				if line == "/steer" or line:match("^/steer%s") then
+					app:commit_lines({ "Correction not applied. Use /steer <message> during a model turn with no earlier queued work." })
+					goto continue
+				end
 				local requested_effect = line:match("^/effect%s+([%w_-]+)%s*$")
 				if line:match("^/record%s*$") or line:match("^/record%s") then
 					local value = line:match("^/record%s*(.-)%s*$")
@@ -3120,6 +3146,7 @@ function tui.run(options)
 				repeat
 					auto_continue = false
 					local turn_started_at = app.state.clock()
+					local original_message = session.messages[#session.messages]
 					app:auto_advance_effect()
 					app.state:submit(turn_label)
 					app.work_update_ids = {}
@@ -3142,6 +3169,7 @@ function tui.run(options)
 							{
 								verify_command = goal.is_active(session.goal) and session.goal.check or nil,
 								cancelled = function() return app.cancel_requested end,
+								take_steering = function() return app:take_steering(session) end,
 								on_response = function(response)
 									app.state.river_trace:response(response)
 									app:commit_work_update(response)
@@ -3163,7 +3191,11 @@ function tui.run(options)
 					if tail ~= "" then app.state:model_stream(tail) end
 					if app.cancel_requested then
 						app.state:cancel("cancelled by user")
-						if session.messages[#session.messages] and session.messages[#session.messages].role == "user" then table.remove(session.messages) end
+						-- Tool outputs and steering notes also have the user role.
+						if original_message and original_message.role == "user" and not original_message.tool_name
+							and session.messages[#session.messages] == original_message then
+							table.remove(session.messages)
+						end
 						app.cancel_requested = false
 					elseif ok then
 						local final = protocol.strip_tool_results(protocol.strip_tool_calls(app:final_response_text(turn_result)))

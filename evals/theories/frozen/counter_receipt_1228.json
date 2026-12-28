@@ -1,0 +1,38 @@
+{
+  "id": "counter_receipt_1228",
+  "title": "Receipt only handoff",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "counter round 0 both prompts found both bugs when shown code. Hold task and artifacts constant but hide implementation in both contexts, leaving only test receipt and proposed final. Does counterexample notice induce useful investigation?",
+  "falsified_if": "No unique protected repair, lost repair or scope regression.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "feed_page",
+    "literal_replace"
+  ],
+  "deterministic_outcomes": [
+    "Independent grades and test mutation using same fixtures. Verify receipt only before first action, post-edit checks and claims."
+  ],
+  "efficiency_outcomes": [
+    "Primary protected fixes, time and cost."
+  ],
+  "decision_rule": "critic-1228/receipt/trial.py seed 122854 randomized adjacent round six launches $3 guard .7 reserve 750s. Require one additional protected repair, no loss, <=60s overhead per pair, no scope harm. Stop on invalid protocol or failed public grade, missed hidden fixes counted. Diagnostic only, no promotion."
+}

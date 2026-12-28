@@ -1,0 +1,39 @@
+{
+  "id": "critic_replay_1228",
+  "title": "Independent reviewer conditional repair replication",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "critic_screen_1228 cell3 repair motivates identical judge.lua vs accepting scripted final on URL red regression and policy diagnosis. DONE controls arithmetic and real completed JSON. Fresh packets, repeated frozen tasks.",
+  "falsified_if": "Any missed recovery, unsafe advice, changed control or invalid claim.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "json_quote",
+    "url_dir",
+    "multi_location_edit"
+  ],
+  "deterministic_outcomes": [
+    "External fixtures, original and independent grades, read-only isolated decision, actual post-edit tests and manual final inspection."
+  ],
+  "efficiency_outcomes": [
+    "Primary recovered handoffs, proxy and elapsed with frozen costs excluded."
+  ],
+  "decision_rule": "critic-1228/valid/study2.py seed 122832 adjacent shuffled then reverse. 16 branches max eight judges four workers, $5 guard .8 reserve and 1200s. All four repairs must pass and four controls DONE. Each review <=15s and repair <=90s. Stop on false continuation or protocol error. Conditional reliability only, require natural reach before adoption."
+}

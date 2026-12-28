@@ -77,47 +77,11 @@ local function resolve_existing(credentials_path)
 	return nil
 end
 
-local function local_login_script()
-	local source = debug.getinfo(1, "S").source:gsub("^@", "")
-	local lua_dir = source:match("^(.*)/lua/agent/login%.lua$")
-	if lua_dir then
-		local path = lua_dir .. "/scripts/login.lua"
-		local file = io.open(path, "r")
-		if file then
-			file:close()
-			return path
-		end
-	end
-	return nil
-end
-
-local function run_login(credentials_path)
-	local login_script = local_login_script()
-	local command
-	if login_script then
-		command = table.concat({
-			"lua5.5",
-			shell.quote(login_script),
-			"openai",
-			"--out",
-			shell.quote(credentials_path),
-		}, " ")
-	else
-		command = table.concat({
-			"lca-login",
-			"openai",
-			"--out",
-			shell.quote(credentials_path),
-		}, " ")
-	end
-	local ok, reason, code = os.execute(command)
-	if ok == true or ok == 0 then
-		return true
-	end
-	if type(ok) == "number" and ok == 0 then
-		return true
-	end
-	return nil, reason or code or ok
+function login.run(credentials_path)
+	local ok, credentials = pcall(require("agent.auth").login, "lca")
+	if not ok then return nil, credentials end
+	local body = json.encode({ provider = "codex", providers = { codex = credentials } })
+	return require("agent.codex_oauth").write_credentials(credentials_path, body .. "\n")
 end
 
 local function confirm_login(credentials_path)
@@ -139,7 +103,7 @@ function login.ensure_credentials(credentials_path)
 		return nil, "credentials setup cancelled"
 	end
 
-	local ok, err = run_login(credentials_path)
+	local ok, err = login.run(credentials_path)
 	if not ok then
 		return nil, "login failed: " .. tostring(err)
 	end

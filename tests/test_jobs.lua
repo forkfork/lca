@@ -56,6 +56,25 @@ os.execute("mkdir -p " .. shell.quote(tmp_dir))
 
 io.write("\n" .. dim("═══ Job Tool Tests ═══") .. "\n\n")
 
+test("supervisor uses the running Lua with literal paths and inherited environment", function()
+	local uv = require("luv")
+	local base = tmp_dir .. "/store ' with spaces"
+	local work = base .. "/work"
+	assert(uv.fs_mkdir(base, 448))
+	assert(uv.fs_mkdir(work, 448))
+	assert(uv.fs_symlink("/bin/sh", base .. "/sh"))
+	local path = os.getenv("PATH")
+	uv.os_setenv("PATH", base)
+	local ok, job, err = pcall(jobs.start, { command = 'printf "%s" "$PWD:$PATH"', cwd = work }, {cwd = base})
+	uv.os_setenv("PATH", path)
+	assert(ok and job, tostring(err or job))
+	local finished = wait_for(base, job.id, "exited", 5)
+	local file = assert(io.open(finished.stdout))
+	local output = file:read("*a")
+	file:close()
+	assert(finished.exit_code == 0 and output == work .. ":" .. base, output)
+end)
+
 test("job_start records output and exit status", function()
 	local result = job_start.execute({
 		command = "printf 'one\\ntwo\\n'; printf 'warn\\n' >&2",
@@ -894,6 +913,7 @@ test("background run returns immediately, wait selects first completion, stop cl
 	local fast = registry.execute("run", { command = "printf fast; exit 3", yield_ms = 0 }, ctx)
 	local peek = registry.execute("wait", { id = slow.job.id, yield_ms = 0 }, ctx)
 	assert(peek.job and not peek.job.finished_at)
+	assert(peek.output_bytes == 0 and peek.content:match("%ds %(no output%)"), peek.content)
 	local first = registry.execute("wait", { ids = { slow.job.id, fast.job.id }, yield_ms = 3000 }, ctx)
 	local stopped = registry.execute("stop", { id = slow.job.id }, ctx)
 	assert(stopped.job and stopped.job.status == "stopped")
@@ -901,11 +921,25 @@ test("background run returns immediately, wait selects first completion, stop cl
 	assert(not next(session.pending_jobs))
 end)
 
+test("wait distinguishes conflicting inspection modes from multiple jobs", function()
+	local both = wait.execute({ id = "job_159", search = "PASS", tail = 16 }, {})
+	assert(both.is_error and both.content:find("either tail or search", 1, true))
+	local many = wait.execute({ ids = { "job_3371", "job_3372" }, tail = 16 }, {})
+	assert(many.is_error and many.content:find("one wait call per job", 1, true))
+end)
+
 test("timed inspection waits for output without consuming it", function()
 	local ctx = { cwd = tmp_dir, session = { cwd = tmp_dir } }
 	local job = run.execute({ command = "sleep 0.5; printf 'start\\nfinish\\n'", yield_ms = 0 }, ctx).job
 	local peek = wait.execute({ id = job.id, tail = 1 }, ctx)
 	assert(peek.job and not peek.job.finished_at)
+	assert(peek.output_bytes == 0 and peek.content:match("%ds %(no output%)"), peek.content)
+	local observed
+	wait.snapshot(ctx.session, function(kind, data)
+		assert(kind == "job_observation" and data.source == "turn_end")
+		observed = data.job
+	end)
+	assert(observed.id == job.id and ctx.session.pending_jobs[job.id])
 	local progress, pumps = 0, 0
 	ctx.progress = function() progress = progress + 1 end
 	ctx.on_wait = function() pumps = pumps + 1 end
@@ -932,7 +966,15 @@ test("completion notices, inspection and independent cursors", function()
 	local result = run.execute({ command = "printf 'first\nlast\n'", yield_ms = 0 }, ctx)
 	local id = result.job.id
 	wait_for(tmp_dir, id, "exited", 4)
-	local notices = wait.notices(ctx.session)
+	local events = {}
+	local function capture(kind, data)
+		assert(kind == "job_observation" and data.job.id == id and data.job.exit_code == 0)
+		assert(not data.job.command)
+		events[#events + 1] = data.source
+	end
+	wait.snapshot(ctx.session, capture)
+	local notices = wait.notices(ctx.session, capture)
+	assert(table.concat(events, ",") == "turn_end,notice")
 	assert(#notices == 1 and notices[1]:find(id) and #wait.notices(ctx.session) == 0)
 	local tail = wait.execute({ id = id, tail = 1 }, ctx)
 	assert(tail.content:find("last") and not tail.content:find("first"))

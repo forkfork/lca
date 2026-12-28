@@ -9,7 +9,7 @@ from pathlib import Path
 VERSION = 'lca-routing-observations-v1'
 READ_ONLY = {'read', 'grep', 'find', 'ls', 'glob', 'job_status', 'job_list'}
 KEEP = {'log_open', 'log_close', 'turn_start', 'turn_end', 'model_request', 'model_response',
-        'model_error', 'tool_batch', 'tool_result', 'tool_event', 'transport_request'}
+        'model_error', 'tool_batch', 'tool_result', 'tool_event', 'job_observation', 'job_snapshot_error', 'transport_request'}
 
 def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()

@@ -646,7 +646,7 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 	while step < max_tool_steps do
 		step = step + 1
 		if control.before_step then control.before_step(session) end
-		for _, notice in ipairs(require("agent.tools.wait").notices(session)) do
+		for _, notice in ipairs(require("agent.tools.wait").notices(session, trace)) do
 			add_harness_notice(session, notice)
 		end
 		-- Check for cancellation
@@ -659,6 +659,7 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 			}
 		end
 
+		if control.take_steering then control.take_steering() end
 		if step > 1 and on_thinking then
 			on_thinking({
 				status = step == thorough_step and "checking edits against your requirements" or nil,
@@ -717,6 +718,13 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 				_cancelled_after_response = true,
 				_response_bytes = response._response_bytes,
 			}
+		end
+
+		-- Finish accounting for the in-flight response, but never dispatch its
+		-- proposed tools after an explicit correction has replaced the request.
+		if control.take_steering and control.take_steering() then
+			trace("response_superseded", { model_call_id = model_call_id })
+			goto continue_session_loop
 		end
 
 		log("\n--- ASSISTANT RESPONSE ---")
@@ -1274,6 +1282,11 @@ function core.run_session(session, on_token, on_tool, on_thinking, on_wait, cont
 	local result = table.pack(pcall(run_session_impl, session, on_token, on_tool, on_thinking, on_wait, control))
 	local value = result[2]
 	local status = not result[1] and "error" or (type(value) == "table" and value._cancelled and "cancelled" or "returned")
+	if sink and sink.writer and next(session.pending_jobs or {}) then
+		-- Diagnostics must never consume a notice or mask a turn error.
+		local ok, err = pcall(require("agent.tools.wait").snapshot, session, trace)
+		if not ok then trace("job_snapshot_error", { error = tostring(err) }) end
+	end
 	trace("turn_end", { session_id = session.id, status = status,
 		elapsed_ms = (uv.hrtime() - started) / 1000000,
 		error = not result[1] and tostring(value) or nil,

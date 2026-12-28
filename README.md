@@ -219,7 +219,45 @@ for setup, lifetime limits, recovery, and what gets uploaded.
 
 ## Install
 
-LCA needs Lua 5.5, LuaRocks, a POSIX terminal, a C compiler, and OpenSSL 3+
+### Standalone Linux x86_64
+
+`make standalone` builds, tests and installs `~/.local/bin/lca`. If that
+directory is on your PATH, run `lca` to start the newly installed version.
+Installation atomically replaces the previous executable or symlink, leaving
+running sessions and any linked LuaRocks launcher intact. Override the install
+directory with `LCA_BINDIR`.
+The single executable includes Lua, LCA, luv/libuv, cjson and OpenSSL.
+No Lua installation, LuaRocks, compiler, headers or Lua environment setup is
+needed to run it. `lca --licenses` prints bundled notices.
+The TUI shows the executable's UTC build date (`YYYY-MM-DD`) at startup.
+Set `SOURCE_DATE_EPOCH` at build time to use a fixed Unix timestamp instead.
+
+Use a compatible glibc system with a POSIX terminal and system CA certificates
+under `/etc/ssl`. Build on the oldest glibc you intend to support. The local
+TUI uses libuv for terminal detection, sizing and raw mode. It needs no `stty`.
+See [external commands](docs/external-commands.md) for host tools used by
+project indexing, file tools, shell jobs, providers and optional integrations.
+
+To build from source on Linux x86_64, use Python 3.12+, curl, GNU Make,
+a C toolchain, Perl and CMake (plus binutils for the smoke test):
+
+```sh
+make standalone-fetch  # download and verify pinned archives
+make standalone        # offline build, smoke test and install
+make standalone-test   # alternatively, build and test without installing
+```
+
+Keep `build/standalone/archives` for offline builds. Remove
+`build/standalone/deps` to rebuild dependencies after a toolchain change.
+Use `lca --version` for the revision, UTC date, platform and release sequence,
+`lca --build-info` for JSON including the dependency lock, or `lca doctor`
+for local diagnostics. Development builds have no trusted update key.
+See [release builds](docs/releases.md) for the Linux compatibility build,
+signed offline updates, rollback and experimental native targets.
+
+### LuaRocks installation
+
+The LuaRocks build needs Lua 5.5, LuaRocks, a POSIX terminal, a C compiler, and OpenSSL 3+
 development headers and libraries.
 
 ### macOS
@@ -380,6 +418,7 @@ archived under `.lca-sessions/`. Resuming keeps the launch model and credentials
 
 | Control | Purpose |
 | --- | --- |
+| `/steer <correction>` | Redirect an active TUI turn before its next local batch |
 | `/goal <objective>` | Run a durable local goal across turns until verified (`status`, `pause`, `resume`, `stop`, `clear`, `--turns`, `--minutes`, `--tokens`, `--check`) |
 | `/help`, `/status` | Commands and current session state |
 | `/reasoning` | Reasoning settings |
@@ -395,6 +434,32 @@ Tool inspection retains bounded argument/result previews: all active tools and
 After each turn, the summary reports work time, context usage, changed files,
 verification results, and prompt-cache share when available.
 
+### Recovering from a failed goal check
+
+With `/goal --check "make test" Fix the parser`, LCA runs the required
+command after eligible edits. If the model claims completion despite a
+nonzero exit from that automatic check, LCA gives it one opportunity to
+review the failure within the goal budget. The model must still verify
+the fix. A second failed completion claim pauses the goal. A blocked
+response, cancellation or queued input takes priority over recovery.
+
+### Redirecting a turn
+
+In the interactive TUI, send `/steer` followed by a correction while LCA is
+working. For example, `/steer Keep the public API unchanged. Fix the caller instead.`
+Ordinary Enter still queues a separate follow-up.
+
+LCA reads the correction before its next model step. If a model response is
+already in flight, LCA lets it finish, discards its proposed local actions
+and asks again with your correction. That response can still cost tokens.
+The correction appears in the transcript when accepted.
+
+A batch already dispatched, including attached verification, can finish.
+Steering cannot undo changes, cancel hosted actions, or stop a running
+command. Use Ctrl-C to interrupt. Existing tool restrictions and explicit
+goal checks still apply. A correction never jumps ahead of queued work.
+If it reaches the prompt without an active turn, LCA reports it as unapplied.
+
 ### Experimental source outlines
 
 Start with `LCA_INDEX=1 lca` to give the model an optional `index` tool.
@@ -405,8 +470,10 @@ substrings. The tool returns about 6 KB at most and marks omitted matches.
 Python outlines include imports, classes, methods, functions and simple
 assignments. Lua outlines cover common named functions and methods.
 Anonymous callbacks and unusual declarations can be missing. Use grep
-for those. Files must be UTF-8 source up to 1 MiB. The workspace needs
-Python 3.9+ and, for Lua files, `luac5.5`. Neither parser runs the source.
+for those. Files must be UTF-8 source up to 1 MiB. The standalone CLI uses
+its embedded compiler for local Lua files. Python outlines require Python
+3.9+. LuaRocks and custom workspace executors still use Python and `luac5.5`
+for Lua. Neither parser runs the source.
 
 For C files and headers, install the optional Tree-sitter wheels in the
 workspace environment with the same Python interpreter used by LCA.
@@ -443,6 +510,8 @@ The model uses three command tools.
 - `run({command = "make serve", yield_ms = 0})` starts immediately in the
   background. The same review and time limits apply to both forms.
 - `wait({id = "job_1"})` returns status, exit code when available, and new output.
+  For active jobs it reports elapsed time, output size and time since the last
+  write, or indicates that no output has appeared.
   It waits up to 30 seconds by default. Use `yield_ms = 0` to check immediately.
   With `tail` or `search`, inspection is immediate unless you specify `yield_ms`.
   For example, `wait({id = "job_1", tail = 10, yield_ms = 30000})` waits up to

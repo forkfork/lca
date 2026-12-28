@@ -468,17 +468,22 @@ function goal.decide(state, events, intent, flags)
 	if flags.queued or flags.busy then
 		return "yield"
 	end
-	local used = false
+	local used, edited, failed_check = false, false, false
 	for _, e in ipairs(events or {}) do
 		if e.result and (e.phase == nil or e.phase == "finish") then
 			used = true
 			if not state.check then
 				observe_conversational(state, e)
 			elseif e.name == "run" then
+				failed_check = edited and e.args and e.args.command == state.check
+					and type(e.call_id) == "string" and e.call_id:match("^verify%-")
+					and e.result.is_error and (e.result.summary or ""):match("^exit [1-9]%d*$")
 				state.verified = (e.args and e.args.command == state.check)
 					and (e.result.summary == "exit 0" or e.result.summary == "exit 0, truncated")
 					and not e.result.is_error
 			elseif not READ_ONLY_TOOLS[e.name] then
+				failed_check = false
+				if FILE_MUTATION_TOOLS[e.name] and not e.result.is_error then edited = true end
 				state.verified = false
 			end
 		end
@@ -490,7 +495,7 @@ function goal.decide(state, events, intent, flags)
 	if limit_reason then
 		return "limited", limit_reason
 	end
-	if not state.check and intent == "complete" and used and not state.repair_sent then
+	if (not state.check or failed_check) and intent == "complete" and used and not state.repair_sent then
 		return "review"
 	end
 	if intent ~= "continue" or not used then
@@ -545,6 +550,12 @@ function goal.finish(state, result, flags)
 	if action == "review" then
 		state.repair_sent = true
 		state.pause_reason = nil
+		if state.check then
+			return "continue",
+				"The required check exited unsuccessfully after an edit. Review the failure before claiming completion. "
+					.. "Fix only authorized issues and verify the final changes. End with [goal:complete] if verified or [goal:blocked] if blocked or awaiting permission.",
+				"reviewing failed required check"
+		end
 		return "continue", review_followup(state), "verifying completion evidence"
 	end
 

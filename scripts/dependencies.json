@@ -1,0 +1,23 @@
+{
+  "lua": {
+    "version": "5.5.1", "license": "MIT", "directory": "lua-5.5.1",
+    "url": "https://www.lua.org/ftp/lua-5.5.1.tar.gz",
+    "sha256": "1c4b4068d67061f2a2231ad2b5422e77acea1487ea9890f6320af614f4373dce"
+  },
+  "openssl": {
+    "version": "3.5.10", "license": "Apache-2.0", "directory": "openssl-3.5.10",
+    "url": "https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz",
+    "sha256": "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
+  },
+  "luv": {
+    "version": "1.52.1-0", "license": "Apache-2.0", "directory": "luv-1.52.1-0",
+    "bundled": {"libuv": {"version": "1.52.1", "license": "MIT"}},
+    "url": "https://luarocks.org/luv-1.52.1-0.src.rock",
+    "sha256": "219dd9f8b2bdb84623b1830591b973e70aa7a94c7f49f89d65566aa5c84af85f"
+  },
+  "lua-cjson": {
+    "version": "2.1.0.10-1", "license": "MIT", "directory": "lua-cjson",
+    "url": "https://luarocks.org/lua-cjson-2.1.0.10-1.src.rock",
+    "sha256": "02dea368d07753647c75bd9e6660dd4d06ff7d09956d90d5afc4c3f5b78ed187"
+  }
+}

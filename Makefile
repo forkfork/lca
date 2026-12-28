@@ -26,6 +26,37 @@ test:
 
 check: local test
 
+.PHONY: standalone-fetch standalone standalone-test portable portable-builder
+portable-builder:
+	docker build -t lca-builder:bookworm - < scripts/portable.Dockerfile
+
+# Isolate all object files from the host build. Do not install release artifacts.
+portable:
+	@mkdir -p build/standalone/portable/archives
+	docker run --rm --network none --user "$$(id -u):$$(id -g)" \
+		-v "$(CURDIR):/src:ro" -v "$(CURDIR)/build/standalone/portable:/src/build/standalone" \
+		-v "$(CURDIR)/build/standalone/archives:/src/build/standalone/archives:ro" \
+		-e LCA_REVISION="$$(git describe --always --dirty --tags)" \
+		-e LCA_RELEASE_SEQUENCE -e SOURCE_DATE_EPOCH -e LCA_UPDATE_PUBLIC_KEY \
+		lca-builder:bookworm
+
+standalone-fetch:
+	python3 scripts/standalone.py fetch
+
+LCA_BINDIR ?= $(HOME)/.local/bin
+
+standalone: standalone-test
+	@set -eu; dir="$(LCA_BINDIR)"; mkdir -p "$$dir"; \
+		tmp=$$(mktemp "$$dir/.lca.XXXXXXXX"); \
+		trap 'rm -f "$$tmp"' EXIT; \
+		install -m 755 build/standalone/lca "$$tmp"; \
+		python3 -c 'import os,sys; os.replace(*sys.argv[1:])' "$$tmp" "$$dir/lca"; \
+		echo "Installed $$dir/lca"
+
+standalone-test:
+	python3 scripts/standalone.py build
+	python3 tests/standalone.py build/standalone/lca
+
 eval:
 	python3 evals/run.py $(if $(SCENARIO),$(SCENARIO),all) $(if $(RUNS),--runs $(RUNS),)
 

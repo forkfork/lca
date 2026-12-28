@@ -5,38 +5,36 @@ local project_dir = script_dir .. "/.."
 package.path = project_dir .. "/lua/?.lua;" .. project_dir .. "/lua/?/init.lua;" .. project_dir .. "/lua/?/?.lua;" .. package.path
 pcall(require, "luarocks.loader")
 
-local socket = require("socket")
+local uv = require("luv")
 local transport = require("agent.net.websocket_transport")
 
-local original_gettime = socket.gettime
-local clock = 100
-socket.gettime = function()
-	clock = clock + 0.1
-	return clock
+-- The kernel accepts the TCP connection, but the peer never answers TLS.
+for _, kind in ipairs({ "cancelled", "timeout" }) do
+	local listener, peer = uv.new_tcp(), uv.new_tcp()
+	assert(listener:bind("127.0.0.1", 0))
+	local port = listener:getsockname().port
+	local closed = false
+	assert(listener:listen(1, function(err)
+		assert(not err, err)
+		assert(listener:accept(peer))
+		assert(peer:read_start(function(reason, data)
+			if not data then closed = true; peer:read_stop() end
+		end))
+	end))
+	local waited = false
+	local conn, failure = transport.connect({
+		host = "127.0.0.1", port = port,
+		deadlines = { connect = 1, tls = kind == "timeout" and 0.08 or 1 },
+		on_wait = function(phase) waited = waited or phase == "tls" end,
+		cancelled = function() return kind == "cancelled" and waited end,
+	})
+	local limit = uv.new_timer()
+	limit:start(1000, 0, function() limit:stop() end)
+	while not closed and limit:is_active() do uv.run("once") end
+	limit:close()
+	listener:close()
+	peer:close()
+	assert(not conn and failure.phase == "tls" and failure.kind == kind, failure.kind)
+	assert(waited and closed, "TLS setup must yield and close the socket")
+	print("ok - websocket TLS setup: " .. kind)
 end
-
-local fake_socket = {}
-function fake_socket:receive()
-	return nil, "timeout", ""
-end
-
-local state = {
-	started_at = 100,
-	request_deadline = 100.35,
-	timings = {},
-	response_bytes = 0,
-	first_byte_seen = false,
-}
-
-local ok, err = pcall(function()
-	transport._test.read_exact(fake_socket, 1, state, "read", 60, {})
-end)
-
-socket.gettime = original_gettime
-
-assert(not ok, "read should stop at the absolute request deadline")
-assert(type(err) == "table" and err._transport_error, "expected structured transport error")
-assert(err.kind == "timeout", "expected timeout kind")
-assert(err.phase == "total", "expected total deadline, got " .. tostring(err.phase))
-
-print("ok - websocket reads honor the absolute request deadline")

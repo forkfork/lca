@@ -71,6 +71,43 @@ class InspectTraceTests(unittest.TestCase):
         self.assertIn('input_prefix=changed', last.stdout)
         self.assertNotIn('cache cached=', self.invoke(records(items)).stdout)
 
+    def test_job_observations_and_wait_metrics(self):
+        active = dict(id='job_1', status='running')
+        failed = dict(id='job_2', status='exited', exit_code=3)
+        items = [('log_open', {}), ('tool_result', dict(name='run', result=dict(job=active))),
+                 ('job_observation', dict(source='turn_end', job=active))]
+        for i, size in enumerate([0, 0, 42]):
+            tool = dict(name='wait', call_id=str(i), duration_ms=20)
+            items.append(('tool_event', dict(event=tool)))
+            items.append(('tool_result', dict(name='wait', call_id=str(i),
+                                              result=dict(job=active, output_bytes=size))))
+        items.extend([('tool_result', dict(name='run', result=dict(job=dict(id='job_2', status='starting')))),
+                      ('job_observation', dict(source='notice', job=failed))])
+        rows = records(items)
+        result = self.invoke(rows, '--jobs')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('1 started without wait | 1 failed without terminal wait', result.stdout)
+        self.assertIn('waits=3 time=60ms unchanged=1/2 active_turn_ends=1', result.stdout)
+        self.assertIn('exit 3 via=notice', result.stdout)
+        self.assertIn('job job_2 exit 3', self.invoke(rows, '--failures').stdout)
+        self.assertNotIn('job_1', self.invoke(rows, '--jobs', '--limit', '1').stdout)
+
+    def test_wait_job_outcomes_are_separate_from_tool_errors(self):
+        jobs = [dict(status='exited', exit_code=2), dict(status='timed_out'),
+                dict(status='exited', signal=9), dict(status='stopped', signal=15),
+                dict(status='exited', exit_code=0), dict(status='running'), {}]
+        rows = records([('log_open', {})] + [
+            ('tool_result', dict(model_call_id=f'1:{i}', name='wait',
+                                 result=dict(is_error=False, job=dict(id=f'job_{i}', **job),
+                                             content='exit 99')))
+            for i, job in enumerate(jobs, 1)])
+        output = self.invoke(rows, '--failures').stdout
+        self.assertIn('0 explicitly failed; 3 failed job observation(s)', output)
+        for label in ('job_1 exit 2', 'job_2 timed_out', 'job_3 signal 9'):
+            self.assertIn(label, output)
+        self.assertIn('0 failed job observation(s)', self.invoke(
+            rows, '--failures', '--call', '1:4').stdout)
+
     def test_actual_errors_not_quoted_errors_and_latest_resolution(self):
         rows = records([
             ('log_open', {}),

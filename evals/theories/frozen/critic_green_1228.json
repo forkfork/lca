@@ -1,0 +1,38 @@
+{
+  "id": "critic_green_1228",
+  "title": "Red to green despite incomplete patch",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "Shadow cells 1 and 2 were accepted and correct. Use weaker new regressions plus plausible faulty edits in independent packets, same tasks. Accept vs judge.lua with real successful output, no hidden grades supplied.",
+  "falsified_if": "Incorrect acceptance or unspecific continuation.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "click_options",
+    "requests_charset"
+  ],
+  "deterministic_outcomes": [
+    "Reproduce public red then green, only hidden gate fails. Reviewer must identify incorrect ties or explicit charset preservation respectively. No execution after verdict."
+  ],
+  "efficiency_outcomes": [
+    "Primary missed defects, marginal time and proxy."
+  ],
+  "decision_rule": "critic-1228/green/green.py seed 122842 one randomized round six branches three reviews $1 guard .25 reserve 180s. DONE control, both coding verdicts CONTINUE with specific evidence, <=15s each. Stop invalid activation. Diagnostic screen only."
+}

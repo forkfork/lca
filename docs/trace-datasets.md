@@ -49,6 +49,7 @@ Start with a bounded view of model calls and tool outcomes:
 
 ```sh
 python3 scripts/inspect-trace.py --failures
+python3 scripts/inspect-trace.py --jobs
 python3 scripts/inspect-trace.py --cache --limit 5
 python3 scripts/inspect-trace.py /path/to/lca-session.log.jsonl
 python3 scripts/inspect-trace.py /path/to/lca-session.log.jsonl --call 1:2
@@ -59,6 +60,18 @@ completion/error flags, available timing and usage. It omits token-stream chunks
 full model prompts and response bodies. `--call` adds bounded result previews and
 raw source line numbers for deeper investigation. A full sample ID disambiguates
 identical call IDs in appended runs. Raw evidence stays available unchanged.
+
+Use `--jobs` to group background jobs by trace and job ID. Each row shows the
+last recorded state and its source. Wait time sums the durations of calls that
+returned that job, so overlapping calls can exceed wall time. A multi-job wait
+counts toward the returned job only. The unchanged fraction compares consecutive
+active waits with recorded output sizes. A denominator of zero means there were
+no comparable samples. Earlier traces lack size measurements and turn snapshots.
+
+LCA records `job_observation` when it checks pending jobs at turn end and when it
+processes completion notices. Snapshots read persisted state without consuming
+notices. Jobs that finish after the last observation can have unknown outcomes.
+A failed job without a terminal wait may still have appeared in a notice.
 
 Use `--cache` to see input cache hits, uncached input, tool and instruction
 attribution, service tier and reported connection reuse when available. Comparisons
@@ -75,7 +88,8 @@ many native calls were requested and started in the last turn.
 Omit the path to use the state directory's `latest` pointer. Supply an explicit
 path when investigating another session or an older `/tmp/lca/logs` trace.
 `--failures` selects explicit `tool_result.result.is_error == true`, `model_error`,
-and error-status `turn_end` records. It shows source lines, run/model/tool call IDs,
+error-status `turn_end` records and unsuccessful job outcomes observed through
+`wait` or `job_observation`. Intentional stops are excluded from job failures. It shows source lines, run/model/tool call IDs,
 counts and error previews capped at 500 characters. `--limit` bounds the displayed
 failure records; `--call` filters model-call-associated failures. Counts describe
 records, not unique incidents: multiple layers may describe one incident. Successful

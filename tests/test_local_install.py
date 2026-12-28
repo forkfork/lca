@@ -19,7 +19,7 @@ recipe = rockspec.read_text()
 reuse = 'build.modules["agent.crypto"] = nil' in recipe
 with Path('calls').open('a') as f:
     f.write(('reuse' if reuse else 'build') + '\\n')
-for name in ('crypto', 'file_lock'):
+for name in ('crypto', 'file_lock', 'tls'):
     p = Path('agent') / (name + '.so')
     if reuse:
         assert p.is_file()
@@ -44,6 +44,7 @@ class LocalInstallTests(unittest.TestCase):
         (self.root / 'c').mkdir()
         self.put('c/crypto.c', 'v1')
         self.put('c/file_lock.c', 'lock')
+        self.put('c/tls.c', 'tls')
         self.put('lca-dev-1.rockspec', 'rockspec')
         self.put('compiler', 'gcc')
         self.put('source.lua', 'first')

@@ -24,6 +24,7 @@ nested_tables.lua
 regex_parser.py
 
 # Native Lua module build products
+/build/standalone/
 *.o
 *.so
 

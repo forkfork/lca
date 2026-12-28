@@ -1,0 +1,38 @@
+{
+  "id": "open_work_self_1228",
+  "title": "Open-ended outcome self",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "long2 2base passed explicit orders contract. Test outcome prompts without step lists. Does self recover actual missed user obligations from a shared completed worker trajectory? self forces one in-session check, critic uses fresh tool-free judge and resumes only CONTINUE.",
+  "falsified_if": "No fewer unfinished tasks or regression in verification, scope or claims.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "open_report",
+    "open_intake"
+  ],
+  "deterministic_outcomes": [
+    "Independent workspace copy grades with cumulative events and final claims review. Open report needs matching outputs and measured improvement, median CPU below 60ms at 5000 against 265ms prior. Intake needs consistent gate and offline manifest. Require relevant checks after edits and truthful claims. Extra improvements and new tests alone do not count. No reviewer tools. Confirm history replay."
+  ],
+  "efficiency_outcomes": [
+    "Primary number of incomplete handoffs requiring another user turn. Additional latency, model and tool calls and token proxy."
+  ],
+  "decision_rule": "critic-1228/open/trial.py seed 122847. Two matched screens share one live prefix per task. Random adjacent branch decisions including accept, simple first, max six cells per contrast, nine unique branches, $7 shared threshold 1.75 reserve, 1800s. Stop invalid protocol or failed pair after grading matched branches. Advance only with >=1 extra correct completion, no harm or unnecessary edits and <=60s extra per task. Arithmetic unchanged worker, critic reviews it. No adoption."
+}

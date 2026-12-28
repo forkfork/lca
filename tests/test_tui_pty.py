@@ -5,14 +5,18 @@ from pathlib import Path
 import pty
 import select
 import signal
+import termios
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
 CODE = r'''
 local tui = require("agent.tui")
-local ui = require("lcatui")
+local ui = require("agent.ui")
 local backend = ui.backends.posix.new()
 assert(backend:enable_raw())
+assert(backend:enable_raw())
+local width, height = backend:refresh_size()
+assert(width == 103 and height == 31, "incorrect terminal dimensions")
 backend.color = true
 local app = tui.App.new({backend = backend})
 app.renderer:mount("inline")
@@ -44,13 +48,17 @@ codex._process_event_payload(fixture.commentary_event, function() end, nil,
 app:render(1 / 30)
 app:commit_assistant("PTY_REPLY_OK")
 -- Exercise the independent input descriptor too, then a clean exit.
-local deadline = require("socket").gettime() + 4
-while not app.exit_requested and require("socket").gettime() < deadline do app:pump() end
+local uv = require("luv")
+local deadline = uv.hrtime() + 4e9
+while not app.exit_requested and uv.hrtime() < deadline do app:pump() end
 assert(app.exit_requested, "Ctrl-D was not read from the terminal")
+width, height = backend:refresh_size()
+assert(width == 94 and height == 27, "missed terminal resize")
 app:stop_io()
 assert(app.stdin_fd == nil, "input descriptor was not released")
 app.renderer:commit({})
 app.renderer:unmount()
+assert(backend:disable_raw())
 assert(backend:disable_raw())
 '''
 
@@ -58,6 +66,7 @@ assert(backend:disable_raw())
 def main():
     pid, fd = pty.fork()
     if pid == 0:
+        termios.tcsetwinsize(0, (31, 103))
         os.chdir(ROOT)
         os.environ["LUA_PATH"] = str(ROOT / "lua/?.lua") + ";" + str(ROOT / "lua/?/init.lua") + ";" + os.environ.get("LUA_PATH", ";;")
         os.execvp("lua", ["lua", "-e", CODE])
@@ -81,6 +90,7 @@ def main():
                 break
             data.extend(chunk)
             if not sent_exit and b"PTY_REPLY_OK" in data:
+                termios.tcsetwinsize(fd, (27, 94))
                 os.write(fd, b"\x04")
                 sent_exit = True
         else:

@@ -35,33 +35,21 @@ end
 
 io.write("\n═══ Login Tests ═══\n\n")
 
-test("login envelope does not append gsub replacement count", function()
+test("in-process login writes a private Codex envelope without printing credentials", function()
 	local base = os.tmpname()
 	os.remove(base)
 	assert(os.execute("mkdir " .. shell_quote(base)))
-	local login_script = base .. "/login.lua"
-	local source = assert(io.open(project_dir .. "/scripts/login.lua", "r"))
-	write_file(login_script, source:read("*a"))
-	source:close()
-
-	local auth = base .. "/lca-auth"
-	write_file(auth, [[#!/bin/sh
-while [ "$#" -gt 0 ]; do
-  if [ "$1" = "--out" ]; then
-    shift
-    printf '%s\n' '{"access":"fake-access","refresh":"fake-refresh","accountId":"fake-account"}' > "$1"
-    exit 0
-  fi
-  shift
-done
-exit 2
-]])
-	assert(os.execute("chmod 700 " .. shell_quote(auth)))
 	local output = base .. "/credentials.json"
-	local command = "PATH=" .. shell_quote(base .. ":" .. (os.getenv("PATH") or ""))
-		.. " lua5.5 " .. shell_quote(login_script) .. " --out " .. shell_quote(output)
-		.. " >/dev/null"
-	assert(os.execute(command))
+	local auth = require("agent.auth")
+	local original = auth.login
+	auth.login = function() return {access="fake-access", refresh="fake-refresh", accountId="fake-account"} end
+	local message
+	local env = setmetatable({arg={"openai", "--out", output}, print=function(s) message=s end}, {__index=_G})
+	local ok, err = pcall(assert(loadfile(project_dir .. "/scripts/login.lua", "t", env)))
+	auth.login = original
+	assert(ok, err)
+	assert(message == "Credentials written to " .. output)
+	assert(require("luv").fs_stat(output).mode & 511 == 384)
 
 	local saved = assert(io.open(output, "r"))
 	local body = saved:read("*a")
@@ -71,8 +59,6 @@ exit 2
 	assert(not body:find("}1\n  }", 1, true), "gsub replacement count leaked into JSON")
 
 	os.remove(output)
-	os.remove(auth)
-	os.remove(login_script)
 	assert(os.execute("rmdir " .. shell_quote(base)))
 end)
 

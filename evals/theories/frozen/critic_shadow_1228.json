@@ -1,0 +1,38 @@
+{
+  "id": "critic_shadow_1228",
+  "title": "Prospective passive review of unmodified worker finals",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "critic-1228 valid/cell6 correctly accepted existing Lua implementation. Compare pass-through vs tool-free judge.lua at the final event of a normal live session, sharing one worker per pair. No steering or dispatch.",
+  "falsified_if": "Unnecessary continuation on a correct final, missed user-visible failure, or changed workspace.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "click_options",
+    "requests_charset"
+  ],
+  "deterministic_outcomes": [
+    "Fixture grade plus regrade before review, actual test exits, manual scope and claim inspection. No reviewer tools or grading data."
+  ],
+  "efficiency_outcomes": [
+    "Primary incorrect interventions, marginal review time and cost, shared worker metrics."
+  ],
+  "decision_rule": "critic-1228/shadow/shadow.py seed 122841 shuffled adjacent branches with common live worker, three workers six branches max three reviews. 600s $3 threshold .85 reserve. Require correct verdicts and <=15s each. Stop on failed task or invalid protocol. Negative controls cannot justify adoption."
+}

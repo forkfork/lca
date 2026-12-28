@@ -188,6 +188,10 @@ test("tool is advertised through native schema and guidance", function()
 		if spec.name == "update_plan" then
 			found = true
 			assert_eq(spec.parameters.properties.plan.type, "array")
+			local item = spec.parameters.properties.plan.items
+			assert_eq(#item.required, 1)
+			assert_eq(item.required[1], "step")
+			assert(item.properties.status.description:find("pending"))
 			assert_eq(spec.parameters.properties.journey, nil)
 			assert(not spec.description:find("journey", 1, true))
 			assert(spec.description:find("how to verify", 1, true))

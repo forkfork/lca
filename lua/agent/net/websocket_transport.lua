@@ -1,14 +1,8 @@
-local socket = require("socket")
-local ssl = require("ssl")
+local Stream = require("agent.net.tls_stream")
+local base64 = require("agent.util.base64")
+local now = Stream.now
 
 local ws = {}
--- Keep cooperative consumers such as the TUI responsive while LuaSocket owns
--- the thread. This is a blocking poll interval, not a request timeout.
-local WEBSOCKET_POLL_SECONDS = 0.02
-
-local function now()
-	return socket.gettime()
-end
 
 local function fail(kind, detail, phase, state)
 	error({
@@ -30,23 +24,6 @@ local function fail(kind, detail, phase, state)
 	}, 0)
 end
 
-local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-
-local function base64(data)
-	local out = {}
-	for i = 1, #data, 3 do
-		local a = data:byte(i) or 0
-		local b = data:byte(i + 1) or 0
-		local c = data:byte(i + 2) or 0
-		local n = (a << 16) | (b << 8) | c
-		out[#out + 1] = B64:sub(((n >> 18) & 63) + 1, ((n >> 18) & 63) + 1)
-		out[#out + 1] = B64:sub(((n >> 12) & 63) + 1, ((n >> 12) & 63) + 1)
-		out[#out + 1] = i + 1 <= #data and B64:sub(((n >> 6) & 63) + 1, ((n >> 6) & 63) + 1) or "="
-		out[#out + 1] = i + 2 <= #data and B64:sub((n & 63) + 1, (n & 63) + 1) or "="
-	end
-	return table.concat(out)
-end
-
 local function random_bytes(n)
 	local file = io.open("/dev/urandom", "rb")
 	if file then
@@ -65,18 +42,6 @@ local function random_bytes(n)
 	return table.concat(out)
 end
 
-local function close_socket(sock)
-	if sock then
-		pcall(function() sock:close() end)
-	end
-end
-
-local function notify_wait(opts, phase)
-	if opts and opts.on_wait then
-		pcall(opts.on_wait, phase)
-	end
-end
-
 local function read_exact(sock, n, state, phase, timeout_sec, opts)
 	local deadline = now() + timeout_sec
 	if state.request_deadline and state.request_deadline < deadline then
@@ -88,8 +53,7 @@ local function read_exact(sock, n, state, phase, timeout_sec, opts)
 		if opts.cancelled and opts.cancelled() then
 			fail("cancelled", phase, phase, state)
 		end
-		local chunk, err, partial = sock:receive(n - got)
-		chunk = chunk or partial
+		local chunk, err = sock:receive(n - got, deadline, phase)
 		if chunk and #chunk > 0 then
 			if not state.first_byte_seen then
 				state.first_byte_seen = true
@@ -98,13 +62,6 @@ local function read_exact(sock, n, state, phase, timeout_sec, opts)
 			state.response_bytes = state.response_bytes + #chunk
 			chunks[#chunks + 1] = chunk
 			got = got + #chunk
-		elseif err == "timeout" or err == "wantread" or err == "wantwrite" then
-			if now() >= deadline then
-				local total_expired = state.request_deadline and now() >= state.request_deadline
-				local deadline_kind = total_expired and "total" or phase
-				fail("timeout", deadline_kind, deadline_kind, state)
-			end
-			notify_wait(opts, phase)
 		else
 			fail("stream", err or "closed", phase, state)
 		end
@@ -112,88 +69,12 @@ local function read_exact(sock, n, state, phase, timeout_sec, opts)
 	return table.concat(chunks)
 end
 
-local function send_all(sock, data, state, phase, timeout_sec, opts)
+local function send_all(sock, data, state, phase, timeout_sec)
 	local deadline = now() + timeout_sec
-	local index = 1
-	while index <= #data do
-		if opts.cancelled and opts.cancelled() then
-			fail("cancelled", phase, phase, state)
-		end
-		local sent, err, partial = sock:send(data, index)
-		if sent then
-			index = sent + 1
-		elseif partial and partial >= index then
-			index = partial + 1
-		elseif err == "timeout" or err == "wantread" or err == "wantwrite" then
-			if now() >= deadline then
-				fail("timeout", phase, phase, state)
-			end
-			notify_wait(opts, phase)
-		else
-			fail("write", err or "send failed", phase, state)
-		end
+	if state.request_deadline and state.request_deadline < deadline then
+		deadline = state.request_deadline
 	end
-end
-
-local function ca_params()
-	local candidates = {
-		"/etc/ssl/certs/ca-certificates.crt",
-		"/etc/pki/tls/certs/ca-bundle.crt",
-		"/etc/ssl/cert.pem",
-	}
-	for _, path in ipairs(candidates) do
-		local file = io.open(path, "r")
-		if file then
-			file:close()
-			return path, nil
-		end
-	end
-	return nil, "/etc/ssl/certs"
-end
-
-local function connect_tls(opts, state)
-	local t0 = now()
-	local tcp, err = socket.tcp()
-	if not tcp then
-		fail("socket", err or "failed to create tcp socket", "connect", state)
-	end
-	tcp:settimeout(opts.deadlines.connect)
-	local ok
-	ok, err = tcp:connect(opts.host, opts.port or 443)
-	if not ok then
-		fail("connect", err, "connect", state)
-	end
-	state.timings.connect = now() - t0
-
-	t0 = now()
-	local cafile, capath = ca_params()
-	local wrapped
-	wrapped, err = ssl.wrap(tcp, {
-		mode = "client",
-		protocol = "any",
-		options = { "all", "no_sslv2", "no_sslv3", "no_tlsv1" },
-		verify = opts.verify == false and "none" or "peer",
-		server = opts.host,
-		cafile = cafile,
-		capath = capath,
-	})
-	if not wrapped then
-		fail("tls_wrap", err, "tls", state)
-	end
-	if wrapped.sni then
-		local sni_ok, sni_err = wrapped:sni(opts.host)
-		if not sni_ok and sni_err then
-			fail("tls_sni", sni_err, "tls", state)
-		end
-	end
-	wrapped:settimeout(opts.deadlines.tls)
-	ok, err = wrapped:dohandshake()
-	if not ok then
-		fail("tls_handshake", err, "tls", state)
-	end
-	wrapped:settimeout(WEBSOCKET_POLL_SECONDS)
-	state.timings.tls = now() - t0
-	return wrapped
+	sock:write_all(data, deadline, phase)
 end
 
 local function header_lines(headers)
@@ -205,7 +86,7 @@ local function header_lines(headers)
 end
 
 local function websocket_handshake(sock, opts, state)
-	local key = base64(random_bytes(16))
+	local key = base64.encode(random_bytes(16))
 	local headers = {
 		{ "Host", opts.host },
 		{ "Upgrade", "websocket" },
@@ -229,7 +110,7 @@ local function websocket_handshake(sock, opts, state)
 		header_lines(headers),
 		"\r\n",
 	}, "\r\n")
-	send_all(sock, request, state, "write", opts.deadlines.write, opts)
+	send_all(sock, request, state, "write", opts.deadlines.write)
 
 	local deadline = now() + opts.deadlines.first_byte
 	local response = ""
@@ -237,8 +118,7 @@ local function websocket_handshake(sock, opts, state)
 		if opts.cancelled and opts.cancelled() then
 			fail("cancelled", "headers", "headers", state)
 		end
-		local chunk, err, partial = sock:receive(1)
-		chunk = chunk or partial
+		local chunk, err = sock:receive(1, deadline, "headers")
 		if chunk and #chunk > 0 then
 			if not state.first_byte_seen then
 				state.first_byte_seen = true
@@ -249,11 +129,6 @@ local function websocket_handshake(sock, opts, state)
 			if #response > 65536 then
 				fail("headers", "websocket handshake headers too large", "headers", state)
 			end
-		elseif err == "timeout" or err == "wantread" or err == "wantwrite" then
-			if now() >= deadline then
-				fail("timeout", "headers", "headers", state)
-			end
-			notify_wait(opts, "headers")
 		else
 			fail("headers", err or "closed", "headers", state)
 		end
@@ -296,7 +171,7 @@ local function send_text(sock, text, state, opts)
 	local mask = random_bytes(4)
 	local frame = string.char(0x81) .. encode_len(#text) .. mask .. mask_payload(text, mask)
 	local t0 = now()
-	send_all(sock, frame, state, "write", opts.deadlines.write, opts)
+	send_all(sock, frame, state, "write", opts.deadlines.write)
 	state.timings.write = (state.timings.write or 0) + (now() - t0)
 end
 
@@ -355,9 +230,21 @@ function ws.connect(opts)
 		first_byte_seen = false,
 	}
 
+	local stream = setmetatable({
+		host = opts.host, port = opts.port or 443,
+		deadlines = opts.deadlines, timings = state.timings,
+		verify = opts.verify, cafile = opts.cafile, capath = opts.capath,
+		cancel_fn = opts.cancelled, on_wait = opts.on_wait,
+		fail = function(_, kind, detail, phase)
+			if kind == "timeout" and state.request_deadline and now() >= state.request_deadline then
+				detail, phase = "total", "total"
+			end
+			fail(kind, detail, phase, state)
+		end,
+	}, Stream)
 	local sock
 	local ok, result = pcall(function()
-		sock = connect_tls(opts, state)
+		sock = stream:open()
 		websocket_handshake(sock, opts, state)
 		state.timings.total = now() - state.started_at
 		local conn = {}
@@ -377,7 +264,7 @@ function ws.connect(opts)
 					-- pong, masked as required for client frames
 					local mask = random_bytes(4)
 					local frame = string.char(0x8a) .. encode_len(#payload) .. mask .. mask_payload(payload, mask)
-					send_all(sock, frame, self.state, "write", opts.deadlines.write, opts)
+					send_all(sock, frame, self.state, "write", opts.deadlines.write)
 				elseif opcode == 0x1 or opcode == 0x0 then
 					text_parts[#text_parts + 1] = payload
 					if fin then
@@ -401,7 +288,7 @@ function ws.connect(opts)
 			}
 		end
 		function conn.close()
-			close_socket(sock)
+			stream:close()
 			sock = nil
 		end
 		return conn
@@ -410,7 +297,7 @@ function ws.connect(opts)
 	if ok then
 		return result
 	end
-	close_socket(sock)
+	stream:close()
 	if type(result) == "table" and result._transport_error then
 		return nil, result
 	end
@@ -435,9 +322,5 @@ function ws.request(opts)
 	end
 	error(result)
 end
-
-ws._test = {
-	read_exact = read_exact,
-}
 
 return ws

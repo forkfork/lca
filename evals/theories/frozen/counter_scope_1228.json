@@ -1,0 +1,38 @@
+{
+  "id": "counter_scope_1228",
+  "title": "Narrow review to demonstrated requirements",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "counter 0-4local optimized a correct splitter. Change only the notice from probe to require reproducing an actual unmet obligation. Preserve probe/2local signed time recovery.",
+  "falsified_if": "No reduction in clean edits, lost verified recovery, scope harm.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "path_parts",
+    "open_intake"
+  ],
+  "deterministic_outcomes": [
+    "Prior grades and replay tests over old source. Reproduce malformed time rejection for gate and manifest. Diff clean workspace and audit events."
+  ],
+  "efficiency_outcomes": [
+    "Primary fewer unnecessary edits without losing protected intake repair."
+  ],
+  "decision_rule": "critic-1228/focused/trial.py seed 122855 six launches $3 guard .7 reserve 750s. Require treatment clean with no edits, fewer edits than control, <=1 extra tool and <=15s extra clean, protected intake repair and <=60s overhead, equivalent verification. Stop protocol failure or failed fixture. Screen only, previous cases. No adoption."
+}

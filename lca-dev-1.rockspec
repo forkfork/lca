@@ -19,8 +19,6 @@ The tag-based read/edit tool design is inspired by Salvatore Sanfilippo
 }
 dependencies = {
 	"lua >= 5.5, < 5.6",
-	"luasocket",
-	"luasec",
 	"lua-cjson",
 	"luv",
 }
@@ -31,6 +29,12 @@ build = {
 	type = "builtin",
 	modules = {
 		["agent.file_lock"] = { sources = { "c/file_lock.c" } },
+		["agent.tls"] = {
+			sources = { "c/tls.c" },
+			libraries = { "ssl", "crypto" },
+			incdirs = { "$(OPENSSL_INCDIR)" },
+			libdirs = { "$(OPENSSL_LIBDIR)" },
+		},
 		["agent.crypto"] = {
 			sources = { "c/crypto.c" },
 			libraries = { "crypto" },
@@ -58,6 +62,7 @@ build = {
 		["agent.operational_state"] = "lua/agent/operational_state.lua",
 		["agent.config"] = "lua/agent/config.lua",
 		["agent.codex_oauth"] = "lua/agent/codex_oauth.lua",
+		["agent.util.base64"] = "lua/agent/util/base64.lua",
 		["agent.core"] = "lua/agent/core.lua",
 		["agent.goal"] = "lua/agent/goal.lua",
 		["agent.verification"] = "lua/agent/verification.lua",
@@ -68,8 +73,11 @@ build = {
 		["agent.job_supervisor"] = "lua/agent/job_supervisor.lua",
 		["agent.lint"] = "lua/agent/lint.lua",
 		["agent.login"] = "lua/agent/login.lua",
+		["agent.auth"] = "lua/agent/auth.lua",
 		["agent.mcp"] = "lua/agent/mcp.lua",
 		["agent.net.http_transport"] = "lua/agent/net/http_transport.lua",
+		["agent.net.local_http"] = "lua/agent/net/local_http.lua",
+		["agent.net.tls_stream"] = "lua/agent/net/tls_stream.lua",
 		["agent.net.websocket_transport"] = "lua/agent/net/websocket_transport.lua",
 		["agent.parallel"] = "lua/agent/parallel.lua",
 		["agent.project_context"] = "lua/agent/project_context.lua",

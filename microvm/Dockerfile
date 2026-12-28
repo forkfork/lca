@@ -27,9 +27,7 @@ RUN test "$(uname -m)" = aarch64 \
     && echo 'c827481c4ff4ea10c9dc7a4022c8de5db34a5737cb74484d62eb94a95841ab2f  rg.tar.gz' | sha256sum -c - \
     && tar xzf rg.tar.gz \
     && install -m755 ripgrep-14.1.1-aarch64-unknown-linux-gnu/rg /usr/local/bin/rg
-RUN luarocks install luasocket 3.1.0-1 \
-    && luarocks install luasec 1.3.2-1 \
-    && luarocks install lua-cjson 2.1.0.10-1 \
+RUN luarocks install lua-cjson 2.1.0.10-1 \
     && luarocks install luv 1.52.1-0
 
 # Only the allowlisted package context is sent to Docker/AWS (package.py).
@@ -42,7 +40,7 @@ COPY scripts/ scripts/
 COPY microvm/ microvm/
 COPY licenses/ licenses/
 RUN luarocks make lca-dev-1.rockspec \
-    && lua5.5 -e 'require("agent.core"); require("agent.ui"); require("agent.crypto")' \
+    && lua5.5 -e 'require("agent.core"); require("agent.ui"); require("agent.crypto"); require("agent.tls")' \
     && rm -rf /tmp/build
 COPY microvm/worker.lua microvm/lifecycle.lua microvm/publish.lua microvm/headless.lua microvm/checkpoint.lua microvm/events.lua /opt/lca-microvm/
 COPY microvm/bootstrap.lua /opt/lca-microvm/bootstrap.lua

@@ -102,19 +102,19 @@ local native_tool_specs = {
 	write = { "Create or overwrite a file, creating parent directories when needed.", object_schema({
 		path = { type = "string" }, content = { type = "string", description = "Complete literal file content." },
 	}, { "path", "content" }) },
-	run = { "Execute once. Returns combined output or a running id for wait. Use yield_ms=0 for background work.", object_schema({
+	run = { "Execute once in sh. Use POSIX syntax or invoke bash explicitly for features like brace expansion. Returns combined output or a running id for wait. Use yield_ms=0 for background work.", object_schema({
 		command = { type = "string" }, cwd = { type = "string" },
 		yield_ms = { type = "integer", minimum = 0, description = "Initial wait in ms (default 5000)." },
 		timeout = { type = "integer", minimum = 1, description = "Optional hard limit in ms. Otherwise review at 2 min." },
 	}, { "command" }) },
-	wait = { "Wait for id or first completion among ids. Returns status and new output. Repeat for more. Default 30s. Tail/search inspect without advancing, immediately unless yield_ms is specified.", object_schema({
+	wait = { "Wait for id or first completion among ids. Returns status and new output. Repeat for more. Default 30s. Use either tail or search on one job per call. Both modes inspect without advancing, immediately unless yield_ms is specified.", object_schema({
 		id = { type = "string" }, ids = { type = "array", items = { type = "string" }, minItems = 1, maxItems = 10 },
 		yield_ms = { type = "integer", minimum = 0, description = "0 checks immediately." },
 		tail = { type = "integer", minimum = 1 }, search = { type = "string" },
 	}, {}) },
 	stop = { "Stop a running command and its process group.", object_schema({ id = { type = "string" } }, { "id" }) },
 	update_plan = { "Create or replace the execution checklist. For substantial work, plan concrete changes and how to verify them. First gather one bounded inspection batch; avoid generic inspection steps. Call this at most once; the harness closes the checklist with the final answer. Use at most one in_progress item.", object_schema({
-		plan = { type = "array", items = object_schema({ step = { type = "string" }, status = { type = "string", enum = { "pending", "in_progress", "completed" } } }, { "step", "status" }) },
+		plan = { type = "array", items = object_schema({ step = { type = "string" }, status = { type = "string", description = "Defaults to pending.", enum = { "pending", "in_progress", "completed" } } }, { "step" }) },
 	}, { "plan" }) },
 }
 

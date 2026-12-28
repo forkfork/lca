@@ -1,0 +1,40 @@
+{
+  "id": "counter_fresh_1228",
+  "title": "Counterexample prompt on unseen green completions",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "probe/2local repaired the signed-time defect and guards/2local incurred high overhead. Same exact neutral vs counterexample notices on fresh scripted completion snapshots with real passing tests. No fixture labels or hidden probes on wire.",
+  "falsified_if": "No unique protected fixes, scope regression, edits on clean tasks or excessive overhead.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "feed_page",
+    "literal_replace",
+    "price_total",
+    "path_parts"
+  ],
+  "deterministic_outcomes": [
+    "External fixture and hidden tests, rerun new tests against original files, inspect actual test commands after edit and final, no edits clean."
+  ],
+  "efficiency_outcomes": [
+    "Primary correct repairs protected by a regression detecting original. Marginal elapsed calls and proxy including failures."
+  ],
+  "decision_rule": "critic-1228/counter/trial.py seed 122853 random adjacent order reversed round two. Controls, broken pair block, clean pair block. 20 launches max, $6 guard .70 reserve 1500s. Require two additional protected repairs covering both defective tasks, no losses, no new failing public tests, no scope violations, no clean edits, <=1 additional tool and <=15s extra per clean pair, <=60s added per broken pair. Stop invalid protocol. Unrepaired hidden failures are outcomes. Synthetic validation only."
+}

@@ -158,6 +158,49 @@ if omitted:
 print("\n".join(rows) or "No matching declarations; try grep")
 ]=]
 
+-- The pinned standalone compiler supplies line spans without executing the
+-- chunk. Keep the isolated parser above for remote executors and rock builds.
+local function local_lua(file, filter)
+	local function fail(message)
+		return { is_error = true, content = message, summary = "index failed" }
+	end
+	local stat = require("luv").fs_stat(file)
+	if not stat or stat.type ~= "file" then return fail("Expected a regular file") end
+	local f, err = io.open(file, "rb")
+	if not f then return fail(err) end
+	local data, read_err = f:read(1048577)
+	f:close()
+	if read_err then return fail(read_err) end
+	data = data or ""
+	if #data > 1048576 or data:find("[%z\27]") or not utf8.len(data) then
+		return fail("Expected Lua text up to 1 MiB; use grep")
+	end
+	data = data:gsub("\r\n?", "\n")
+	local ends = require("lca.outline")(data)
+	if not ends then return fail("Lua parse failed; use read or grep") end
+	local rows, used, omitted, i = {}, 0, 0, 0
+	filter = filter:lower()
+	for pos, line in (data .. "\n"):gmatch("()([^\n]*)\n") do
+		i = i + 1
+		local last = ends[i]
+		if last then
+			local name, start = line:match("^%s*local%s+function%s+([%w_]+)%s*%(()")
+			if not name then name, start = line:match("^%s*function%s+([%w_%.:]+)%s*%(()") end
+			if not name then name, start = line:match("^%s*([%w_%.]+)%s*=%s*function%s*%(()") end
+			if name and name:lower():find(filter, 1, true) then
+				local params = data:sub(pos + start - 1, pos + start + 512):match("^([^)]*)%)") or "..."
+				local signature = name .. "(" .. params:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "") .. ")"
+				if utf8.len(signature) > 144 then signature = signature:sub(1, utf8.offset(signature, 142)-1) .. "..." end
+				local row = (last == i and tostring(i) or i .. "-" .. last) .. " " .. signature .. "\n"
+				used = used + #row
+				if used <= 6000 then rows[#rows+1] = row else omitted = omitted + 1 end
+			end
+		end
+	end
+	if omitted > 0 then rows[#rows+1] = ("[%d more; narrow with filter]\n"):format(omitted) end
+	return {content = #rows > 0 and table.concat(rows) or "No matching declarations; try grep\n", summary = "outline", is_error = false}
+end
+
 function index.execute(args, context)
 	local file, filter = args.path, args.filter or ""
 	if type(file) ~= "string" or file:find("%z") or not (file:match("%.lua$") or file:match("%.py$") or file:match("%.[ch]$")) then
@@ -165,6 +208,9 @@ function index.execute(args, context)
 	end
 	if type(filter) ~= "string" or #filter > 256 or filter:find("%z") then
 		return { is_error = true, content = "Expected a short name filter", summary = "invalid filter" }
+	end
+	if package.lca_embedded and file:match("%.lua$") and (not context.executor or context.executor == shell) then
+		return local_lua(path.resolve(file, context.cwd or "."), filter)
 	end
 	local command = "python3 -IS -c " .. shell.quote(parser) .. " "
 		.. shell.quote(path.resolve(file, context.cwd or ".")) .. " " .. shell.quote(filter)

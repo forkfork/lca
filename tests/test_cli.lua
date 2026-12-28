@@ -11,6 +11,12 @@ for _,case in ipairs({{'--help',0},{'help',0},{'not-a-command',2}}) do
 end
 print('PASS explicit help succeeds; invalid command fails')
 
+-- No interpreter, LuaRocks, or sibling launchers are available on PATH.
+for _,args in ipairs({'run', 'repl --invalid', '--invalid', 'auth', 'login --help'}) do
+ local result=shell:run('PATH=/nonexistent '..shell.quote(uv.exepath())..' bin/lca '..args, {timeout=5000})
+ assert(result.code==2 and result.output:lower():find('usage:',1,true),args..': '..result.output)
+end
+
 local launcher=shell.quote(uv.exepath())..' bin/lca sandbox '
 assert(os.execute(launcher..'--help >/dev/null 2>&1'))
 local ok,_,code=os.execute(launcher..'--invalid >/dev/null 2>&1')

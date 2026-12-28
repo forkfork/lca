@@ -1,0 +1,38 @@
+{
+  "id": "continue_replay_1228",
+  "title": "Open-ended outcome replay",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "open 1self/2self found no work after baseline. Replay same completed worker with neutral completion check vs user ok continue, isolated task copies, shared baseline. No live user permission inferred.",
+  "falsified_if": "No measurable progress beyond self-check, regression or scope drift.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "open_report",
+    "open_intake"
+  ],
+  "deterministic_outcomes": [
+    "Original grades retained, inspect command results, claims and scope. Speed.py nine paired process-time medians, reverse order each run, 4000 and 12000 accounts. Intake negative control."
+  ],
+  "efficiency_outcomes": [
+    "Primary useful extra work measured by validated reporting improvement over both baseline and neutral, incidental tests alone do not count."
+  ],
+  "decision_rule": "critic-1228/nudge/trial.py seed 122849 six shuffled adjacent runs, arithmetic unmodified fresh in both. $4 threshold .7 reserve 1800s. Require >=10% additional speed vs baseline and self at both sizes with >=7/9 faster each, identical outputs, no intake production regression or unrelated edits. Stop invalid activation or bad grade. Diagnostic only."
+}

@@ -4,95 +4,6 @@ local function shell_quote(value)
 	return "'" .. tostring(value):gsub("'", "'\\''") .. "'"
 end
 
-local function command_succeeds(command)
-	local ok, reason, code = os.execute(command)
-	return ok == true or ok == 0 or code == 0 or (reason == "exit" and code == 0)
-end
-
-local function executable_exists(value)
-	if not value or value == "" then return false end
-	if value:find("/", 1, true) then
-		local file = io.open(value, "r")
-		if file then
-			file:close()
-			return true
-		end
-		return false
-	end
-	local path = os.getenv("PATH") or ""
-	for dir in path:gmatch("[^:]+") do
-		local file = io.open(dir .. "/" .. value, "r")
-		if file then
-			file:close()
-			return true
-		end
-	end
-	return false
-end
-
-local function lua_version_name(candidate)
-	local handle = io.popen(shell_quote(candidate) .. " -e " .. shell_quote("print(_VERSION:match('%d+%.%d+'))") .. " 2>/dev/null", "r")
-	if not handle then return nil end
-	local output = handle:read("*l")
-	handle:close()
-	return output
-end
-
-local function parse_luarocks_prefix(lua_version)
-	local handle = io.popen("luarocks --lua-version=" .. shell_quote(lua_version) .. " path --bin 2>/dev/null", "r")
-	if not handle then return nil end
-	local output = handle:read("*a")
-	handle:close()
-
-	local parts = {}
-	for name, value in output:gmatch("export%s+([A-Z_]+)='([^']*)'") do
-		if name == "LUA_PATH" or name == "LUA_CPATH" or name == "PATH" then
-			parts[#parts + 1] = name .. "=" .. shell_quote(value)
-		end
-	end
-	if #parts == 0 then return nil end
-	return table.concat(parts, " ") .. " "
-end
-
-local function lua_can_run_lca(candidate, prefix, require_tui)
-	local probe = "pcall(require,'luarocks.loader'); require('luv'); require('cjson')"
-	if require_tui then probe = probe .. "; require('agent.ui')" end
-	return command_succeeds((prefix or "") .. shell_quote(candidate) .. " -e " .. shell_quote(probe) .. " >/dev/null 2>&1")
-end
-
-local function lua_command_prefix(require_tui)
-	local candidates = {}
-	for _, candidate in ipairs({
-		os.getenv("LCA_LUA"),
-		os.getenv("LUA"),
-	}) do
-		if candidate and candidate ~= "" then
-			candidates[#candidates + 1] = candidate
-		end
-	end
-	for _, candidate in ipairs({ "lua5.5" }) do
-		candidates[#candidates + 1] = candidate
-	end
-
-	local seen = {}
-	for _, candidate in ipairs(candidates) do
-		if candidate and candidate ~= "" and not seen[candidate] and executable_exists(candidate) then
-			seen[candidate] = true
-			local version = lua_version_name(candidate)
-			if version == "5.5" and lua_can_run_lca(candidate, nil, require_tui) then
-				return shell_quote(candidate)
-			end
-			local prefix = version == "5.5" and parse_luarocks_prefix(version) or nil
-			if prefix and lua_can_run_lca(candidate, prefix, require_tui) then
-				return prefix .. shell_quote(candidate)
-			end
-		end
-	end
-
-	io.stderr:write("error: LCA requires Lua 5.5 with its local LuaRocks dependencies\n")
-	os.exit(1)
-end
-
 local function usage(code)
 	local output = code == 0 and io.stdout or io.stderr
 	output:write([[
@@ -105,6 +16,10 @@ Usage:
   lca gc [--apply]     preview or delete obsolete managed MicroVM image versions
   lca login [--out path]
   lca auth <login|refresh> [auth options]
+
+Standalone builds:
+  lca --version | --build-info | --licenses | doctor
+  lca update [--check] DIRECTORY | rollback   (requires a trusted build key)
 
 Use --thorough for one extra check against your requirements after edits.
 Use --no-web-search for self-contained tasks to omit Codex hosted search.
@@ -123,10 +38,10 @@ end
 
 local script_dir = arg[0]:match("^(.*)/[^/]+$") or "."
 local commands = {
-	repl = { installed = "lca-repl", local_path = script_dir .. "/repl.lua" },
-	run = { installed = "lca-agent", local_path = script_dir .. "/agent.lua" },
-	login = { installed = "lca-login", local_path = script_dir .. "/../scripts/login.lua" },
-	auth = { installed = "lca-auth", local_path = script_dir .. "/../scripts/auth.lua" },
+	repl = "repl.lua",
+	run = "agent.lua",
+	login = "../scripts/login.lua",
+	auth = "../scripts/auth.lua",
 }
 
 local subcommand = arg[1]
@@ -139,18 +54,20 @@ elseif not subcommand or subcommand:sub(1, 2) == "--" then
 end
 
 if subcommand == "sandbox" or subcommand == "fg" or subcommand == "local" or subcommand == "collect" or subcommand == "stop" or subcommand == "recover" or subcommand == "gc" then
-    local command=os.getenv("LCA_BACKGROUND_COMMAND")
-    if not command then
-        command = "lca-background"
-        for _,name in ipairs({"lca-background", "background.lua"}) do
-            local path=script_dir.."/"..name;local f=io.open(path)
-            if f then f:close();command=lua_command_prefix(false).." "..shell_quote(path);break end
-        end
-    end
-    local parts={command,subcommand}
-    for i=start_index,#arg do parts[#parts+1]=shell_quote(arg[i]) end
-    local ok,_,code=os.execute(table.concat(parts," "))
-    os.exit(ok and 0 or code or 1)
+	local override = os.getenv("LCA_BACKGROUND_COMMAND")
+	if override then
+		local parts = { override, subcommand }
+		for i = start_index, #arg do parts[#parts + 1] = shell_quote(arg[i]) end
+		local ok, _, code = os.execute(table.concat(parts, " "))
+		os.exit(ok and 0 or code or 1)
+	end
+	if package.lca_embedded then
+		if subcommand == "sandbox" and arg[2] == "--help" then usage(0) end
+		io.stderr:write("MicroVM commands require the optional host client (LCA_BACKGROUND_COMMAND).\n")
+		os.exit(1)
+	end
+	commands[subcommand] = "background.lua"
+	start_index = 1
 end
 
 local target = commands[subcommand]
@@ -158,47 +75,11 @@ if not target then
 	usage()
 end
 
-if subcommand == "login" then
-	local has_out = false
-	for index = start_index, #arg do
-		if arg[index] == "--out" then
-			has_out = true
-			break
-		end
-	end
-	if not has_out then
-		arg[#arg + 1] = "--out"
-		arg[#arg + 1] = (os.getenv("HOME") or ".") .. "/.lca-credentials.json"
-	end
+-- The rock ships the same bin/ and scripts/ layout as the checkout.
+-- Preserve the running VM's loader and pass arguments without a shell.
+if start_index == 2 then table.remove(arg, 1) end
+if package.lca_embedded then
+	return package.preload["lca.command." .. subcommand](table.unpack(arg))
 end
-
-local executable = target.installed
-local runnable_path = target.local_path
-local runnable_file = io.open(runnable_path, "r")
-if not runnable_file then
-	runnable_path = script_dir .. "/" .. target.installed
-	runnable_file = io.open(runnable_path, "r")
-end
-if runnable_file then
-	runnable_file:close()
-	local require_tui = subcommand == "repl"
-	executable = lua_command_prefix(require_tui) .. " " .. shell_quote(runnable_path)
-end
-
-local parts = { executable }
-for index = start_index, #arg do
-	parts[#parts + 1] = shell_quote(arg[index])
-end
-
-local ok, reason, code = os.execute(table.concat(parts, " "))
-if ok == true or ok == 0 then
-	os.exit(0)
-end
-if type(ok) == "number" then
-	os.exit(math.floor(ok / 256))
-end
-if type(code) == "number" then
-	os.exit(code)
-end
-io.stderr:write("error: failed to run " .. subcommand .. ": " .. tostring(reason) .. "\n")
-os.exit(1)
+arg[0] = script_dir .. "/" .. target
+return assert(loadfile(arg[0]))(table.unpack(arg))

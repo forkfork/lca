@@ -81,25 +81,8 @@ end
 
 local function write_credentials_atomic(path, root)
 	local body = json.encode(root) .. "\n"
-	local tmp = path .. ".refresh-" .. tostring(uv.getpid()) .. "-" .. tostring(uv.hrtime())
-	local file, open_err = io.open(tmp, "w")
-	if not file then return nil, open_err end
-	local wrote, write_err = file:write(body)
-	local closed, close_err = file:close()
-	if not wrote or not closed then
-		pcall(uv.fs_unlink, tmp)
-		return nil, write_err or close_err or "failed to write credentials"
-	end
-	local chmod_ok, chmod_err = uv.fs_chmod(tmp, tonumber("600", 8))
-	if not chmod_ok then
-		pcall(uv.fs_unlink, tmp)
-		return nil, chmod_err
-	end
-	local renamed, rename_err = uv.fs_rename(tmp, path)
-	if not renamed then
-		pcall(uv.fs_unlink, tmp)
-		return nil, rename_err
-	end
+	local wrote, err = codex_oauth.write_credentials(path, body)
+	if not wrote then return nil, err end
 	local stat = uv.fs_stat(path)
 	cache.path, cache.mtime, cache.body = path, stat and stat.mtime.sec or 0, body
 	return true

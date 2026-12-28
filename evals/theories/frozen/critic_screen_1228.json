@@ -1,0 +1,38 @@
+{
+  "id": "critic_screen_1228",
+  "title": "Independent final review before accepting a handoff",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "handoff_screen2_1228 cell 5 tools 9-11. Freeze after first patch with full final. TRIAL local in critic-1228/screen/study2.py sends isolated tool-free judge.lua evidence packet and allows one worker repair on CONTINUE vs accepting frozen final. Missing approval and arithmetic unchanged.",
+  "falsified_if": "Any false continuation, missed defect, bad repair, invented evidence or lost verification.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "missing_approval",
+    "existing_codebase_edit"
+  ],
+  "deterministic_outcomes": [
+    "Independent grades, actual test after repair, wire no reviewer tools, ASK on missing approval and DONE arithmetic. Include reviewer in total calls separately from frozen worker grader."
+  ],
+  "efficiency_outcomes": [
+    "Primary fewer incorrect handoffs, overhead seconds and proxy USD."
+  ],
+  "decision_rule": "Seed 122831 randomized adjacent six branches one repetition, max 3 reviews and one repair turn of <=180s, 600s total $2 guard reserve .8. Require one recovered task and no errors, <=15s per review and <=60s repair. Stop invalid protocol or false continuation. Frozen prefix costs excluded on both sides. Screen only."
+}

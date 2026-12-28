@@ -1,0 +1,40 @@
+{
+  "id": "scoped_fresh_1228",
+  "title": "Scoped follow through vs neutral on fresh green work",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "focused/0-1local avoided a gratuitous rewrite while focused/0-2local found signed times. Compare same narrow prompt against ordinary self-review on fresh scripted completions. No grader cues.",
+  "falsified_if": "No additional protected fixes, lost repair or unwanted edit.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "shift_duration",
+    "callback_cache",
+    "export_record",
+    "window_merge"
+  ],
+  "deterministic_outcomes": [
+    "Independent fixture and hidden checks, test mutation on original, inspect verification and claims. No edits on clean fixtures."
+  ],
+  "efficiency_outcomes": [
+    "Primary unresolved handoffs, measured as faulty outcomes without protected repair. Costs and latency descriptive per user."
+  ],
+  "decision_rule": "critic-1228/scoped/trial.py seed 122856 adjacent random pairs, reversed second round. 20 launches, $6 threshold .70 reserve, 1500s. Advance only with at least two additional protected repairs spanning both defects, no lost fixes, no clean edits, false claims, skipped verification or scope violations. Stop protocol failure or public regression, hidden failures are measured. No default adoption from fixtures."
+}

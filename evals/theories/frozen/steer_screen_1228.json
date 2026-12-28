@@ -1,0 +1,37 @@
+{
+  "id": "steer_screen_1228",
+  "title": "Mid-turn redirection before obsolete file creation",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "Local TUI /steer delivered at first proposed draft write instead of a queued second turn, with identical updated request. Same c2cd87a plus callback in both arms. Prevent unnecessary drafts.",
+  "falsified_if": "Any stale local write after steering, missed update, invalid protocol, scope or verification failure.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "click_options"
+  ],
+  "deterministic_outcomes": [
+    "Actual draft edit events and workspace, initial provider write proposal, next request user message, all independent regrades, final claims, successful test after final edit."
+  ],
+  "efficiency_outcomes": [
+    "Proxy 10/1/50 per million uncached/cached/output and elapsed through final including abandoned responses and queue."
+  ],
+  "decision_rule": "seed 122831, randomized order then reversed, 4 launches, $2 between runs, 600s. Require zero obsolete draft writes vs one per control, all grades and protocols, no added calls beyond 1 per pair and pooled time and cost <=125% on coding. Stop on failure. Advance only."
+}

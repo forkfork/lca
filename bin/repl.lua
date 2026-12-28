@@ -1,9 +1,11 @@
 #!/usr/bin/env lua
 
-local script_dir = arg[0]:match("^(.*)/[^/]+$") or "."
-local project_dir = script_dir .. "/.."
-package.path = project_dir .. "/lua/?.lua;" .. project_dir .. "/lua/?/init.lua;" .. project_dir .. "/lua/?/?.lua;" .. package.path
-pcall(require, "luarocks.loader")
+if not package.lca_embedded then
+	local script_dir = arg[0]:match("^(.*)/[^/]+$") or "."
+	local project_dir = script_dir .. "/.."
+	package.path = project_dir .. "/lua/?.lua;" .. project_dir .. "/lua/?/init.lua;" .. project_dir .. "/lua/?/?.lua;" .. package.path
+	pcall(require, "luarocks.loader")
+end
 
 local config = require("agent.config")
 local uv = require("luv")

@@ -32,7 +32,28 @@ for _,name in ipairs({'job_status','job_output','job_wait','job_stop'}) do
  assert(calls==2,name..' terminated the review')
  assert(result.text:find('Review findings:',1,true),name..' returned job metadata as the answer')
 end
+local jobs = require("agent.jobs")
+local original_status, original_snapshot = jobs.status, jobs.snapshot
+local session = sessions.create({})
+session.pending_jobs = { job_23 = true, job_24 = true }
+jobs.status = function(_, id)
+ if id == "job_23" then return { id=id, status="exited", exit_code=7 } end
+ return { id=id, status="running" }
+end
+jobs.snapshot = function(_, id) return { id=id, status="running" } end
+active,calls="job_status",0
+session:add_user("review the quality of this project lca")
+core.run_session(session)
+jobs.status, jobs.snapshot = original_status, original_snapshot
+assert(session.pending_jobs.job_24 and not session.pending_jobs.job_23)
 core.set_transcript(nil)
+local seen = {}
+for line in io.lines(log_path..".jsonl") do
+ local event = require("cjson").decode(line)
+ if event.event == "job_observation" then seen[event.data.source] = event.data.job end
+end
+assert(seen.notice.id == "job_23" and seen.notice.exit_code == 7)
+assert(seen.turn_end.id == "job_24" and seen.turn_end.status == "running")
 local log_file=assert(io.open(log_path))
 local log_text=log_file:read('*a')
 log_file:close()

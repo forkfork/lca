@@ -17,8 +17,78 @@ def latest_trace():
     if not path.is_absolute():path=directory/path
     return path if path.suffix=='.jsonl' else Path(str(path)+'.jsonl')
 
+def failed_job(job):
+    if not isinstance(job, dict):
+        return None
+    status, code, signal = job.get('status'), job.get('exit_code'), job.get('signal')
+    if status == 'exited':
+        if type(signal) is int and signal > 0:
+            return f"signal {signal}"
+        if type(code) is int and code != 0:
+            return f"exit {code}"
+    if status in ('timed_out', 'failed_to_start', 'lost'):
+        return status
+    return None
+
+def show_jobs(runs, source, args):
+    rows = {}
+    for trace_id, run in runs.items():
+        durations = {}
+        for event in run['events']:
+            kind, data = event['event'], event['data']
+            if kind == 'tool_event':
+                tool = data.get('event', {})
+                if tool.get('name') == 'wait' and tool.get('duration_ms') is not None:
+                    durations[data.get('model_call_id'), tool.get('call_id')] = tool['duration_ms']
+                continue
+            if kind == 'job_observation':
+                name, job = data.get('source'), data.get('job')
+            elif kind == 'tool_result' and data.get('name') in ('run', 'wait', 'stop'):
+                result = data.get('result') or {}
+                name, job = data['name'], result.get('job')
+            else:
+                continue
+            if not isinstance(job, dict) or not isinstance(job.get('id'), str):
+                continue
+            key = trace_id, job['id']
+            row = rows.setdefault(key, dict(waits=0, ms=0, timed=0, same=0, pairs=0,
+                                            waited=False, started=False, active_ends=0))
+            row.update(job=job, source=name, line=event['_line'])
+            active = job.get('status') in ('starting', 'running')
+            if name == 'run':
+                row['started'] = True
+            elif name == 'turn_end' and active:
+                row['active_ends'] += 1
+            elif name == 'wait':
+                row['waits'] += 1
+                duration = durations.get((data.get('model_call_id'), data.get('call_id')))
+                if isinstance(duration, (float, int)):
+                    row['ms'] += duration
+                    row['timed'] += 1
+                if not active and job.get('status') != 'unknown':
+                    row['waited'] = True
+                size = result.get('output_bytes')
+                if active and size is not None and row.get('bytes') is not None:
+                    row['pairs'] += 1
+                    row['same'] += size == row['bytes']
+                row['bytes'] = size
+    ordered = sorted(rows.items(), key=lambda item: item[1]['line'])
+    print(f"{source['path']} | {len(rows)} jobs | {sum(r['started'] and not r['waits'] for r in rows.values())} started without wait | "
+          f"{sum(bool(failed_job(r['job'])) and not r['waited'] for r in rows.values())} failed without terminal wait")
+    print("Last recorded state only. Wait time sums individual calls. Unchanged compares recorded output sizes on consecutive active waits.")
+    for (trace_id, job_id), row in ordered[-args.limit:]:
+        job = row['job']
+        outcome = failed_job(job) or job.get('status', 'unknown')
+        timing = f"{row['ms']}ms" if row['timed'] == row['waits'] else 'unknown'
+        print(f"{trace_id}/{job_id} @line {row['line']} {outcome} via={row['source']} "
+              f"waits={row['waits']} time={timing} unchanged={row['same']}/{row['pairs']} "
+              f"active_turn_ends={row['active_ends']} terminal_wait={row['waited']}")
+    if len(rows) > args.limit:
+        print(f"… {len(rows)-args.limit} earlier jobs omitted")
+
+
 def show_failures(runs,source,args):
-    failures=[];results=[];integrity=[]
+    failures=[];results=[];integrity=[];job_failures=0
     for trace_id,run in runs.items():
         integrity.extend(run['integrity'])
         for event in run['events']:
@@ -29,9 +99,19 @@ def show_failures(runs,source,args):
                 result=data.get('result') or {}
                 results.append(result)
                 # Never classify words inside content, commands, or quoted logs.
-                if result.get('is_error') is not True:continue
-                label=f"tool {data.get('name','?')} tool_call={data.get('call_id','?')}"
-                detail=result.get('content') or result.get('summary','')
+                if result.get('is_error') is True:
+                    label=f"tool {data.get('name','?')} tool_call={data.get('call_id','?')}"
+                    detail=result.get('content') or result.get('summary','')
+                elif (data.get('name') == 'wait' and result.get('is_error') is False
+                      and (outcome := failed_job(result.get('job')))):
+                    job_failures += 1
+                    label=f"job {result['job'].get('id','?')} {outcome} tool_call={data.get('call_id','?')}"
+                    detail=result.get('content','')
+                else:continue
+            elif kind == 'job_observation' and (outcome := failed_job(data.get('job'))):
+                job_failures += 1
+                label = f"job {data['job'].get('id','?')} {outcome}"
+                detail = f"Observed at {data.get('source', '?')}"
             elif kind=='model_error':
                 label='model error';detail=data.get('error',data.get('message',''))
             elif kind=='turn_end' and data.get('status')=='error':
@@ -42,7 +122,7 @@ def show_failures(runs,source,args):
     failures.sort()
     failed=sum(r.get('is_error') is True for r in results)
     print(f"{source['path']} | {len(runs)} run(s) | {len(source['issues'])} file issue(s) | {len(integrity)} run integrity issue(s)")
-    print(f'{len(results)} matching tool result record(s), {failed} explicitly failed; {len(failures)} total failure record(s) across tool/model/turn layers.')
+    print(f'{len(results)} matching tool result record(s), {failed} explicitly failed; {job_failures} failed job observation(s); {len(failures)} total failure record(s) across tool/job/model/turn layers.')
     print('Counts are recorded events, not unique incidents. Missing completions are not classified as failures.')
     for line,trace_id,turn,call,label,detail in failures[-args.limit:]:
         print(f'{trace_id}/{call or "-"} @line {line} turn={turn} {label}')
@@ -114,11 +194,14 @@ def cache_details(run, rows):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('trace',type=Path,nargs='?',help='JSONL trace (default: latest LCA run in the state directory)')
-    parser.add_argument('--limit',type=int,default=20,help='Last N model calls or failure records (1–100)')
+    parser.add_argument('--limit',type=int,default=20,help='Last N model calls, jobs or failure records (1–100)')
     parser.add_argument('--call',help='Exact model call ID or full sample ID; shows bounded tool result previews')
-    parser.add_argument('--failures',action='store_true',help='Only explicit tool/model/turn failures, with bounded error details')
+    parser.add_argument('--failures',action='store_true',help='Only explicit tool/job/model/turn failures, with bounded error details')
+    parser.add_argument('--jobs', action='store_true', help='Summarize background jobs, waits and observed outcomes')
     parser.add_argument('--cache', action='store_true', help='Show provider cache use and compare parsed request prefixes without displaying their contents')
     args=parser.parse_args()
+    if args.jobs and (args.cache or args.failures or args.call):
+        parser.error('--jobs requires the full trace without --call, --cache or --failures')
     if args.cache and args.failures:
         parser.error('--cache requires the model-call view')
     if not 1<=args.limit<=100:parser.error('--limit must be between 1 and 100')
@@ -126,6 +209,8 @@ def main():
         runs,source=parse_trace(args.trace or latest_trace())
     except (OSError,ValueError) as error:
         parser.error(f'cannot read trace: {error}; supply an explicit .log.jsonl path')
+    if args.jobs:
+        return show_jobs(runs,source,args)
     if args.failures:
         show_failures(runs,source,args)
         return

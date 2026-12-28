@@ -12,7 +12,7 @@ import sys
 import tempfile
 
 
-NATIVE = (Path('agent/crypto.so'), Path('agent/file_lock.so'))
+NATIVE = (Path('agent/crypto.so'), Path('agent/file_lock.so'), Path('agent/tls.so'))
 
 
 def digest(path):

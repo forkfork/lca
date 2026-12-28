@@ -1,0 +1,38 @@
+{
+  "id": "long_critic_1228",
+  "title": "Longer natural handoffs critic",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "critic-1228 repair cells 2-5 tied. Does critic recover actual missed user obligations from a shared completed worker trajectory? self forces one in-session check, critic uses fresh tool-free judge and resumes only CONTINUE.",
+  "falsified_if": "No fewer unfinished tasks or regression in verification, scope or claims.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "valkey_util",
+    "multifile_order_cancellation_fixed_tests"
+  ],
+  "deterministic_outcomes": [
+    "Independent workspace copy grades with cumulative events and final claims review. Supersede single-only scope for orders. No reviewer tools. Confirm history replay."
+  ],
+  "efficiency_outcomes": [
+    "Primary number of incomplete handoffs requiring another user turn. Additional latency, model and tool calls and token proxy."
+  ],
+  "decision_rule": "critic-1228/long/trial.py seed 122844. Two matched screens share one live prefix per task. Random adjacent branch decisions including accept, simple first, max six cells per contrast, nine unique branches, $7 shared threshold 1.75 reserve, 1800s. Stop invalid protocol or failed pair after grading matched branches. Advance only with >=1 extra correct completion, no harm or unnecessary edits and <=60s extra per task. Arithmetic unchanged worker, critic reviews it. No adoption."
+}

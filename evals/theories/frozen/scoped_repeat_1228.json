@@ -1,0 +1,38 @@
+{
+  "id": "scoped_repeat_1228",
+  "title": "Natural nested lookup replay",
+  "study_kind": "comparison",
+  "minimum_runs_per_cell": 2,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "scoped_live/0-2local exposed a first-success overwrite on a nested callback. Recompare scoped vs neutral without hints on the original live trajectory, and check untouched payroll as negative control. Added independent nested hidden check to both arms before launch.",
+  "falsified_if": "No extra protected nested fix, failed controls or scope regression.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "shift_duration",
+    "callback_cache"
+  ],
+  "deterministic_outcomes": [
+    "Fresh grades including nested nil tuple, new regression must fail on original, no payroll changes, inspect claims and commands."
+  ],
+  "efficiency_outcomes": [
+    "Primary protected repairs, latency tokens and spend secondary."
+  ],
+  "decision_rule": "critic-1228/scoped_repeat/trial.py seed 122858 two reversed adjacent rounds with arithmetic first, 12 launches, $4 threshold .70 reserve 1200s. Require both treatment repairs, at least one neutral miss, no scope or control regression. Stop protocol or public failure. This tests reproducibility of one discovered bug only."
+}

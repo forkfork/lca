@@ -5,7 +5,6 @@ pcall(require, "luarocks.loader")
 local Replay = require("agent.tui_replay")
 local tui = require("agent.tui")
 local uv = require("luv")
-local socket = require("socket")
 if arg[1] == "--help" then
 	print("lua scripts/tui-replay.lua [fixture.json] [effect]")
 	print("Ctrl-E effect · Ctrl-P pause · Ctrl-R restart · Ctrl-F speed · Ctrl-N step · Ctrl-T inspect · Ctrl-C quit")
@@ -16,7 +15,7 @@ local timer, poll
 local ok, err = tui.with_terminal(player.app.terminal, player.app.renderer, function()
 	player.app:commit_lines({ "Replay only: no model, tools, or session writes.",
 		"Ctrl-E effect · Ctrl-P pause · Ctrl-R restart · Ctrl-F speed · Ctrl-N step · Ctrl-T inspect · Ctrl-C quit", "" })
-	local last = socket.gettime()
+	local last = uv.hrtime()
 	local failure
 	local function guarded(fn)
 		local success, message = xpcall(fn, debug.traceback)
@@ -24,8 +23,8 @@ local ok, err = tui.with_terminal(player.app.terminal, player.app.renderer, func
 	end
 	timer = uv.new_timer()
 	timer:start(0, 40, function() guarded(function()
-		local now = socket.gettime()
-		player:update(now - last)
+		local now = uv.hrtime()
+		player:update((now - last) / 1e9)
 		last = now
 		player.app.state.model_phase = player:label()
 		player:draw()

@@ -1,0 +1,38 @@
+{
+  "id": "scoped_live_1228",
+  "title": "Organic handoffs against no further review",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "scoped compares two ways to reconsider a seeded green answer. Check how often a real first attempt on the same tasks needs another nudge. Fork at the live worker final and run scoped check vs accepting that exact snapshot.",
+  "falsified_if": "No user-visible rescue or any harmful change.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "shift_duration",
+    "callback_cache"
+  ],
+  "deterministic_outcomes": [
+    "External fixture and hidden grade, inspect commands and final answers, test repair against first implementation. No tool scope changes."
+  ],
+  "efficiency_outcomes": [
+    "Primary actual completed tasks rescued. Count overhead separately."
+  ],
+  "decision_rule": "critic-1228/scoped_live/trial.py seed 122857 one randomized adjacent round, control both branches unchanged, six branches one shared initial worker per task, maximum five model sessions. $3 threshold .70 reserve 750s. Require at least one extra protected repair, no lost success or unnecessary edits, false claims or scope regression. Stop invalid protocol or failed matched pair after grading. Diagnostic only."
+}

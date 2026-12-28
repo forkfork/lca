@@ -204,6 +204,48 @@ test("conversational evidence catches unrelated checks, allows one review, and a
 	assert_eq(goal.finish(s_del, { text = "Removed.\n[goal:complete]", events = { del, pass_cmd } }), "complete")
 end)
 
+test("a failed attached goal check gets one repair with fresh verification", function()
+	local check = "make test"
+	local edit = event("apply_patch", { path = "a.lua" }, true)
+	local failed = event("run", { command = check }, false)
+	failed.call_id = "verify-1:2"
+	local function new()
+		return goal.new("fix the regression", { check = check, max_turns = 4 })
+	end
+	local done = { text = "Done.\n[goal:complete]", events = { edit, failed } }
+	local s = new()
+	local action, prompt = goal.finish(s, done)
+	assert_eq(action, "continue")
+	assert_contains(prompt, "required check")
+	assert_eq(s.verified, false)
+	assert_eq(s.repair_sent, true)
+	local pass = event("run", { command = check }, true)
+	assert_eq(goal.finish(s, { text = done.text, events = { edit, pass } }), "complete")
+
+	s = new()
+	assert_eq(goal.finish(s, done), "continue")
+	assert_eq(goal.finish(s, done), "paused")
+	assert_eq(goal.finish(new(), done, { queued = true }), "yield")
+	assert_eq(goal.finish(new(), done, { cancelled = true }), "paused")
+	assert_eq(goal.finish(new(), done, { plan_only = true }), "paused")
+	assert_eq(goal.finish(new(), { text = "[goal:blocked]", events = done.events }), "paused")
+	assert_eq(goal.finish(goal.new("fix", { check = check, max_turns = 1 }), done), "limited")
+
+	local other = event("run", { command = "another check" }, false)
+	other.call_id = "verify-1:3"
+	for _, events in ipairs({
+		{ failed }, { edit, other }, { edit, failed, edit },
+		{ edit, event("run", { command = check }, false) },
+	}) do
+		assert_eq(goal.finish(new(), { text = done.text, events = events }), "paused")
+	end
+	failed.call_id = 42
+	assert_eq(goal.finish(new(), done), "paused")
+	failed.call_id = "verify-1:2"
+	failed.result.summary = "timed out"
+	assert_eq(goal.finish(new(), done), "paused")
+end)
+
 test("commands.dispatch handles full /goal command lifecycle", function()
 	local s = session_module.create({ session_id = "goal-cmd-test" })
 	local logs = { muted = {}, errors = {}, blocks = {} }

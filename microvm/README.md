@@ -36,8 +36,8 @@ The bootstrap readiness listener does not execute agent tasks.
 | --- | --- |
 | Lua | PUC Lua 5.5 (`>=5.5,<5.6`); AL2027 provides 5.4.8, so build pinned 5.5.0 |
 | LuaRocks | 3.13.0, supports Lua 5.5 headers; install system-wide in `/usr/local` |
-| Rocks | luasocket 3.1.0-1, luasec 1.3.2-1, lua-cjson 2.1.0.10-1, luv 1.52.1-0 |
-| Native | `agent.crypto` needs OpenSSL 3 EVP digest/MAC; LuaSec needs libssl/libcrypto; luv builds bundled libuv with CMake; LuaSocket/cjson use libc/libm |
+| Rocks | lua-cjson 2.1.0.10-1, luv 1.52.1-0 |
+| Native | `agent.crypto` needs OpenSSL 3 EVP digest/MAC; `agent.tls` needs libssl/libcrypto; luv builds bundled libuv with CMake; cjson uses libc/libm |
 | Build | GCC, make, CMake, OpenSSL headers, libxcrypt headers; curl, tar, gzip, unzip for source/rock installation |
 | Tools | git-core (HTTPS Git), ripgrep; `sh`, coreutils (`stty`, `timeout`, `ls`, etc.), findutils, grep, procps (`pkill`), `/bin/kill` from util-linux-core; diffutils for coding work |
 | TLS | CA bundle at `/etc/pki/tls/certs/ca-bundle.crt`, already recognized by both LCA transports; AL2027's own openssl-snapsafe-libs |
@@ -64,7 +64,7 @@ still requires checking that distribution's package names and compatibility.
 Lambda's managed VM base is separate:
 `arn:aws:lambda:ap-southeast-2:aws:microvm-image:al2023-1`.
 The API currently exposes `ARM_64`. Local validation therefore uses ARM64 too.
-The snapshotted process loads only LuaSocket and serves readiness and resume hooks on
+The snapshotted process uses a small luv listener for readiness and resume hooks on
 9000. No credentials or live model/TLS session exist at snapshot time. LCA is
 launched fresh through AWS's provided shell after restore.
 

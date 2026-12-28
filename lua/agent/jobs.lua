@@ -1,6 +1,5 @@
 local json = require("agent.util.json")
 local path_util = require("agent.util.path")
-local shell = require("agent.util.shell")
 local uv = require("luv")
 local file_lock = require("agent.file_lock")
 
@@ -446,119 +445,13 @@ local function is_linux()
 	return uv.fs_stat("/proc/self/stat") ~= nil
 end
 
-local cached_lua_command
-
-local function command_succeeds(command)
-	local ok, reason, code = os.execute(command)
-	return ok == true or ok == 0 or code == 0 or (reason == "exit" and code == 0)
-end
-
-local function executable_exists(value)
-	if not value or value == "" then return false end
-	if value:find("/", 1, true) then
-		return uv.fs_stat(value) ~= nil
-	end
-	local path = os.getenv("PATH") or ""
-	for dir in path:gmatch("[^:]+") do
-		if uv.fs_stat(dir .. "/" .. value) then
-			return true
-		end
-	end
-	return false
-end
-
-local function parse_luarocks_env(lua_version)
-	local handle = io.popen("luarocks --lua-version=" .. shell.quote(lua_version) .. " path --bin 2>/dev/null", "r")
-	if not handle then return nil end
-	local output = handle:read("*a")
-	handle:close()
-
-	local env = {}
-	for name, value in output:gmatch("export%s+([A-Z_]+)='([^']*)'") do
-		if name == "LUA_PATH" or name == "LUA_CPATH" or name == "PATH" then
-			env[name] = value
-		end
-	end
-	if not env.LUA_PATH and not env.LUA_CPATH then
-		return nil
-	end
-	return env
-end
-
-local function lua_version_name(candidate)
-	local handle = io.popen(shell.quote(candidate) .. " -e " .. shell.quote("print(_VERSION:match('%d+%.%d+'))") .. " 2>/dev/null", "r")
-	if not handle then return nil end
-	local output = handle:read("*l")
-	handle:close()
-	return output
-end
-
-local function supervisor_probe(candidate, env)
-	local prefix = ""
-	if env then
-		for _, name in ipairs({ "LUA_PATH", "LUA_CPATH", "PATH" }) do
-			if env[name] then
-				prefix = prefix .. name .. "=" .. shell.quote(env[name]) .. " "
-			end
-		end
-	end
-	local probe = "require('luv'); require('cjson'); require('agent.file_lock')"
-	return command_succeeds(prefix .. shell.quote(candidate) .. " -e " .. shell.quote(probe) .. " >/dev/null 2>&1")
-end
-
-local function lua_command()
-	if cached_lua_command then return cached_lua_command end
-
-	local candidates = {}
-	for _, candidate in ipairs({
-		os.getenv("LCA_LUA"),
-		os.getenv("LUA"),
-		uv.exepath and uv.exepath() or nil,
-		arg and arg[-1] or nil,
-	}) do
-		if candidate and candidate ~= "" then
-			candidates[#candidates + 1] = candidate
-		end
-	end
-	for _, candidate in ipairs({ "lua5.5", "lua5.4", "lua5.3", "lua5.2", "lua5.1", "lua", "luajit" }) do
-		candidates[#candidates + 1] = candidate
-	end
-
-	local seen = {}
-	for _, candidate in ipairs(candidates) do
-		if candidate and candidate ~= "" and not seen[candidate] and executable_exists(candidate) then
-			seen[candidate] = true
-			if supervisor_probe(candidate) then
-				cached_lua_command = { executable = candidate, env = nil }
-				return cached_lua_command
-			end
-			local version = lua_version_name(candidate)
-			local rocks_env = version and parse_luarocks_env(version) or nil
-			if rocks_env and supervisor_probe(candidate, rocks_env) then
-				cached_lua_command = { executable = candidate, env = rocks_env }
-				return cached_lua_command
-			end
-		end
-	end
-
-	cached_lua_command = { executable = "lua", env = nil }
-	return cached_lua_command
-end
-
-local function supervisor_package_path()
-	local found = package.searchpath and package.searchpath("agent.job_supervisor", package.path) or nil
-	if not found then
-		return package.path
-	end
-	if found:sub(1, 1) ~= "/" then
-		found = uv.cwd() .. "/" .. found
-	end
-	local root = found:match("^(.*)/agent/job_supervisor%.lua$")
-	if not root then
-		return package.path
-	end
-	return root .. "/?.lua;" .. root .. "/?/init.lua;" .. root .. "/?/?.lua;" .. package.path
-end
+-- Source builds re-enter the current Lua executable, not a PATH candidate.
+-- Keep the parent's cwd for relative module paths; only the supervised shell
+-- changes to job.cwd. '-' gives Lua an empty stdin script and literal argv.
+local supervisor_entry = [[
+package.path, package.cpath = arg[1], arg[2]
+require('agent.job_supervisor').main({arg[3], arg[4]})
+]]
 
 function jobs.allocate_id(cwd)
 	return jobs.with_lock(cwd, function()
@@ -636,20 +529,13 @@ function jobs.start(args, context)
 	write_file(stdout, "")
 	write_file(stderr, "")
 
-	local supervisor_code = "package.path=" .. json.string(supervisor_package_path()) .. ";require('agent.job_supervisor').main({" .. json.string(store_cwd) .. "," .. json.string(id) .. "})"
-	local lua = lua_command()
-	local env = {}
-	for name, value in pairs(lua.env or {}) do
-		env[#env + 1] = name .. "=" .. value
-	end
 	local current, launch_err = jobs.with_lock(store_cwd, function()
 		local handle, pid_or_err
-		handle, pid_or_err = uv.spawn(lua.executable, {
-			args = { "-e", supervisor_code },
-			cwd = cwd,
+		handle, pid_or_err = uv.spawn(uv.exepath(), {
+			args = package.lca_embedded and { "--lca-supervisor", store_cwd, id }
+				or { "-E", "-e", supervisor_entry, "-", package.path, package.cpath, store_cwd, id },
 			detached = true,
 			stdio = { nil, nil, nil },
-			env = #env > 0 and env or nil,
 		}, function()
 			if not handle:is_closing() then handle:close() end
 		end)
@@ -679,6 +565,12 @@ function jobs.start(args, context)
 		upsert_index_job(cwd, current)
 	end
 	return current
+end
+
+-- Read persisted state without reconciling supervisor liveness or taking locks.
+function jobs.snapshot(cwd, id)
+	local job = resolve_job(cwd, id)
+	return job
 end
 
 function jobs.status(cwd, id)

@@ -1,0 +1,38 @@
+{
+  "id": "probe_replay_1228",
+  "title": "Open-ended outcome replay",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "nudge/2local uncovered a missed malformed-time bug after neutral review and the first internal pass stopped. Compare neutral review vs asking for concrete counterexample or bottleneck without user impersonation. Same original artifacts. Exploratory recovery only.",
+  "falsified_if": "No incremental protected intake repair or scope regression.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "open_report",
+    "open_intake"
+  ],
+  "deterministic_outcomes": [
+    "Original fixture grades plus fresh signed and whitespace time checks in both paths, regression tests must detect original bug. No hints to worker. Report workload unchanged output."
+  ],
+  "efficiency_outcomes": [
+    "Primary recovery on known intake omission. Additional CPU improvement secondary only."
+  ],
+  "decision_rule": "critic-1228/probe/trial.py seed 122851 randomized six runs arithmetic unchanged. $4 guard .7 reserve 1800s. Require intake repair only treatment, independently replay added tests on seeded source, no behavior or scope harm, <=120s extra each. Stop invalid protocol or failed original grade. No adoption."
+}

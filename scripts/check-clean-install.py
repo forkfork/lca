@@ -41,7 +41,7 @@ if (tool_modules/'luarocks/loader.lua').is_file():
 env['LUA_PATH']=';'.join(lua_paths)+';;'
 env['LUA_CPATH']=str(tree/'lib/lua/5.5/?.so')+';;'
 # Check origins outside the source directory: no checkout fallback can pass.
-probe='require("luarocks.loader")\nlocal expected='+json.dumps(str(tree))+'\n'+'''for _,m in ipairs({'agent.jobs','agent.job_supervisor','agent.crypto','agent.file_lock','luv','cjson','socket','ssl'}) do
+probe='require("luarocks.loader")\nlocal expected='+json.dumps(str(tree))+'\n'+'''for _,m in ipairs({'agent.jobs','agent.job_supervisor','agent.crypto','agent.file_lock','agent.tls','agent.net.local_http','luv','cjson'}) do
  local path=package.searchpath(m,package.path) or package.searchpath(m,package.cpath)
  assert(path and path:sub(1,#expected)==expected,m..' escaped isolated tree: '..tostring(path))
  require(m);print(m,path)

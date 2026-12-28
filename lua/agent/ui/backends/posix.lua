@@ -1,10 +1,15 @@
+local uv = require("luv")
 local Posix = {}
 Posix.__index = Posix
 
-local function shell_success(command)
-  local ok, why, code = os.execute(command)
-  if type(ok) == "number" then return ok == 0 end
-  return ok == true and (why ~= "exit" or code == 0)
+local function open_tty(path)
+  -- libuv may reopen the tty and change descriptor flags. Never give it
+  -- stdin or stdout, which can share a file description with the shell.
+  local fd, err = uv.fs_open(path, "r", 0)
+  if not fd then return nil, err end
+  local handle, tty_err = uv.new_tty(fd, true)
+  if not handle or handle:fileno() ~= fd then uv.fs_close(fd) end
+  return handle, tty_err
 end
 
 function Posix.new(opts)
@@ -13,7 +18,7 @@ function Posix.new(opts)
     input = opts.input or io.stdin,
     output = opts.output or io.stdout,
     tty_path = opts.tty_path or "/dev/tty",
-    saved_stty = nil,
+    raw_tty = nil,
     tty = nil,
     color = nil,
     width = nil,
@@ -23,7 +28,7 @@ end
 
 function Posix:is_tty()
   if self.tty ~= nil then return self.tty end
-  self.tty = os.getenv("TERM") ~= "dumb" and shell_success("test -t 0 && test -t 1")
+  self.tty = os.getenv("TERM") ~= "dumb" and uv.guess_handle(0) == "tty" and uv.guess_handle(1) == "tty"
   return self.tty
 end
 
@@ -35,14 +40,14 @@ end
 function Posix:refresh_size()
   local columns = tonumber(os.getenv("COLUMNS"))
   local lines = tonumber(os.getenv("LINES"))
-  local handle = io.popen("stty size < /dev/tty 2>/dev/null", "r")
+  local handle = self.raw_tty or (self:is_tty() and open_tty(self.tty_path))
   if handle then
-    local result = handle:read("*a")
-    handle:close()
-    local read_lines, read_columns = result:match("(%d+)%s+(%d+)")
-    read_lines, read_columns = tonumber(read_lines), tonumber(read_columns)
-    lines = read_lines and read_lines > 0 and read_lines or lines
-    columns = read_columns and read_columns > 0 and read_columns or columns
+    local width, height = handle:get_winsize()
+    if not self.raw_tty then handle:close() end
+    if width then
+      if width > 0 then columns = width end
+      if height > 0 then lines = height end
+    end
   end
   columns = columns and columns > 0 and columns or 80
   lines = lines and lines > 0 and lines or 24
@@ -64,26 +69,28 @@ function Posix:flush()
 end
 
 function Posix:enable_raw()
-  if self.saved_stty or not self:is_tty() then return self:is_tty() end
-  local handle = io.popen("stty -g < /dev/tty 2>/dev/null", "r")
-  if not handle then return false, "unable to inspect terminal mode" end
-  self.saved_stty = handle:read("*l")
-  handle:close()
-  if not self.saved_stty or self.saved_stty == "" then return false, "unable to inspect terminal mode" end
-  local ok = shell_success("stty raw -echo < /dev/tty 2>/dev/null")
+  if self.raw_tty then return true end
+  if not self:is_tty() then return false end
+  local handle, err = open_tty(self.tty_path)
+  if not handle then return false, err end
+  -- The renderer writes CRLF itself; libuv's "raw" mode can translate LF again.
+  local ok, mode_err = handle:set_mode("io")
   if not ok then
-    self.saved_stty = nil
-    return false, "unable to enter raw mode"
+    handle:close()
+    return false, mode_err
   end
+  self.raw_tty = handle
+  self.width, self.height = nil, nil
   return true
 end
 
 function Posix:disable_raw()
-  if not self.saved_stty then return true end
-  local safe_mode = self.saved_stty:match("^[%w:;%-]+$")
-  local ok = safe_mode and shell_success("stty " .. self.saved_stty .. " < /dev/tty 2>/dev/null")
-  self.saved_stty = nil
-  return ok == true
+  local handle = self.raw_tty
+  if not handle then return true end
+  local ok, err = handle:set_mode("normal")
+  handle:close()
+  self.raw_tty = nil
+  return not not ok, err
 end
 
 function Posix:read_byte()

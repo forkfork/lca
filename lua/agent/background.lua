@@ -32,16 +32,23 @@ function M.load_queue(session)
 end
 function M.command()
     if os.getenv('LCA_BACKGROUND_COMMAND') then return os.getenv('LCA_BACKGROUND_COMMAND') end
+    if package.lca_embedded then return 'lca-background' end
     local dir=(arg[0] or ''):match('^(.*)/[^/]+$')
     if dir then
         for _,name in ipairs({'background.lua','lca-background'}) do
             local path=dir..'/'..name;local f=io.open(path)
-            if f then f:close();return 'lua5.5 '..require('agent.util.shell').quote(path) end
+            if f then
+                f:close()
+                local quote = require('agent.util.shell').quote
+                return quote(uv.exepath()) .. ' ' .. quote(path)
+            end
         end
     end
     return 'lca-background'
 end
 function M.preflight(config_path)
+    assert(not package.lca_embedded or os.getenv('LCA_BACKGROUND_COMMAND'),
+        'MicroVM commands require the optional host client (LCA_BACKGROUND_COMMAND)')
     config_path = config_path or os.getenv('LCA_MICROVM_CONFIG')
         or ((os.getenv('HOME') or '.')..'/.config/lca/microvm.json')
     -- Missing configuration is normal on first /bg; the host prepares it.

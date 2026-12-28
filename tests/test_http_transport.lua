@@ -5,7 +5,6 @@ pcall(require, "luarocks.loader")
 local repo = os.getenv("LCA_REPO") or "."
 package.path = repo .. "/?.lua;" .. repo .. "/lua/?.lua;" .. repo .. "/lua/?/init.lua;" .. repo .. "/lua/?/?.lua;" .. package.path
 
-local socket = require("socket")
 local uv = require("luv")
 local transport = require("agent.net.http_transport")
 
@@ -23,6 +22,7 @@ local cert_cmd = table.concat({
 	"-keyout", shell_quote(key),
 	"-out", shell_quote(cert),
 	"-subj", shell_quote("/CN=localhost"),
+	"-addext", shell_quote("subjectAltName=DNS:localhost"),
 	"-days 1 >/dev/null 2>&1",
 }, " ")
 assert(os.execute(cert_cmd))
@@ -49,13 +49,11 @@ local function start_server(response, opts)
 	local stderr = uv.new_pipe()
 	local errbuf = ""
 	local handle
-	handle = assert(uv.spawn("lua", {
-		args = { "tests/http_transport_fixture_server.lua" },
+	handle = assert(uv.spawn("python3", {
+		args = { "tests/http_transport_fixture_server.py" },
 		stdio = { nil, stdout, stderr },
 		env = {
 			"PATH=" .. tostring(os.getenv("PATH") or ""),
-			"LUA_PATH=" .. package.path,
-			"LUA_CPATH=" .. package.cpath,
 			"LCA_FIXTURE_PORT=" .. tostring(port),
 			"LCA_FIXTURE_CERT=" .. cert,
 			"LCA_FIXTURE_KEY=" .. key,
@@ -82,8 +80,8 @@ local function start_server(response, opts)
 		end
 	end)
 
-	local deadline = socket.gettime() + 5
-	while not ready and socket.gettime() < deadline do
+	local deadline = uv.hrtime() + 5e9
+	while not ready and uv.hrtime() < deadline do
 		uv.run("once")
 	end
 	assert(ready, "fixture server did not start: " .. errbuf)
@@ -94,10 +92,11 @@ local function request(response, opts)
 	local port = start_server(response, opts)
 	local body = {}
 	local result, err = transport.request({
-		host = "127.0.0.1",
+		host = opts and opts.host or "127.0.0.1",
 		port = port,
 		path = "/test",
-		verify = false,
+		verify = opts and opts.verify or false,
+		cafile = opts and opts.cafile,
 		body = opts and opts.request_body or "hello",
 		deadlines = opts and opts.deadlines or {
 			connect = 2,
@@ -140,6 +139,70 @@ local tests = {}
 local function test(name, fn)
 	tests[#tests + 1] = { name = name, fn = fn }
 end
+
+test("resolve localhost and reach the IPv4 TLS fixture", function()
+	local result, err, body = request("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok", {
+		host = "localhost", verify = true, cafile = cert,
+	})
+	assert(result, err and err.detail)
+	assert(body == "ok" and result.timings.connect >= 0)
+end)
+
+test("reject untrusted certificates and mismatched IPs", function()
+	for _, opts in ipairs({ { host = "localhost", verify = true }, { verify = true, cafile = cert } }) do
+		local result, err = request("", opts)
+		assert(not result and err.kind == "tls_handshake", err and err.detail)
+		assert(err.detail:find(opts.cafile and "mismatch" or "self%-signed"), err.detail)
+	end
+end)
+
+test("verified websocket exchanges masked text over TLS", function()
+	local port = start_server("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
+	local text
+	local result, err = require("agent.net.websocket_transport").request({
+		host = "localhost", port = port, path = "/", cafile = cert, body = "ping",
+		on_text = function(value) text = value; return false end,
+		deadlines = { total = 2, first_byte = 2 },
+	})
+	assert(result and text == "pong", err and err.detail)
+end)
+
+test("websocket reads honor the absolute request deadline", function()
+	local port = start_server("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n", {
+		delay_after_headers = 0.3,
+	})
+	local result, err = require("agent.net.websocket_transport").request({
+		host = "localhost", port = port, path = "/", cafile = cert, body = "ping",
+		deadlines = { total = 0.05, first_byte = 2, idle = 2 },
+	})
+	assert(not result and err.kind == "timeout" and err.phase == "total", err and err.detail)
+end)
+
+test("connect refusal, expired deadline and cancellation stay structured", function()
+	local listener = uv.new_tcp()
+	assert(listener:bind("127.0.0.1", 0))
+	local port = listener:getsockname().port
+	listener:close()
+	for _, kind in ipairs({ "connect", "timeout", "cancelled" }) do
+		local result, err = transport.request({
+			host = "127.0.0.1", port = port,
+			deadlines = { connect = kind == "timeout" and 0 or 1 },
+			cancelled = function() return kind == "cancelled" end,
+		})
+		assert(not result and err.phase == "connect" and err.kind == kind, err and err.detail)
+	end
+end)
+
+test("cancel during connection setup and drain late callbacks", function()
+	local cancelled, close_cancel = cancel_after(0)
+	local result, err = transport.request({
+		host = "localhost", port = 1, cancelled = cancelled,
+		deadlines = { connect = 1 },
+	})
+	close_cancel()
+	uv.run("nowait")
+	assert(not result and err.kind == "cancelled" and err.phase == "connect")
+end)
 
 test("content length", function()
 	local result, err, body = request("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")

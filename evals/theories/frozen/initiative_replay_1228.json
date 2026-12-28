@@ -1,0 +1,38 @@
+{
+  "id": "initiative_replay_1228",
+  "title": "Open-ended outcome replay",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "nudge 1local calls 1 and 2 investigated more after user continuation. Replace neutral internal check with one internal opportunity pass conditioned on original open-ended scope. Same frozen pre-nudge workspace.",
+  "falsified_if": "No additional verified gain, unnecessary production edits on completed bounded scope, unsupported claims.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "open_report",
+    "open_intake"
+  ],
+  "deterministic_outcomes": [
+    "Unchanged grade, preserve public tests, inspect actual commands and final. Identical output in speed.py. Intake bounded negative control."
+  ],
+  "efficiency_outcomes": [
+    "Primary incremental improvement on original reporting workload; overhead counts separately."
+  ],
+  "decision_rule": "critic-1228/initiative/trial.py seed 122850 randomized adjacent six launches, arithmetic fresh unchanged. $4 guard .7 reserve 1800s. Require >=10% additional speed vs baseline and neutral at 4000 and 12000 accounts with >=7/9 faster each, no scope harm, no edits or extra tool calls on bounded intake, <=120s per branch. Stop bad protocol or grade. Screen only."
+}

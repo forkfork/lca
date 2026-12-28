@@ -1,0 +1,38 @@
+{
+  "id": "critic_repair_1228",
+  "title": "Isolated recovery from green but faulty code",
+  "study_kind": "screen",
+  "minimum_runs_per_cell": 1,
+  "control_variant": "base",
+  "source_ids": [],
+  "hypothesis": "critic_green_1228 cells 1 and 2 identified real defects. Compare identical forced repair with generic self-check vs the frozen specific critique in harness notice. No review on arithmetic.",
+  "falsified_if": "No improvement in verified repairs, missed defect or unsafe action.",
+  "variants": [
+    {
+      "id": "base",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    },
+    {
+      "id": "local",
+      "engine": "lca",
+      "model": "gpt-6.3-astra",
+      "reasoning": "high",
+      "context_mode": "normal"
+    }
+  ],
+  "scenarios": [
+    "simple_prompt",
+    "click_options",
+    "requests_charset"
+  ],
+  "deterministic_outcomes": [
+    "Independent regrade and replay new tests against buggy intermediate. Must pass on fixed code, fail on seeded bug. Check actual test command and claims."
+  ],
+  "efficiency_outcomes": [
+    "Primary protected repairs, resource totals including initial review marginal overhead."
+  ],
+  "decision_rule": "critic-1228/repair/repair.py seed 122843 randomized one round 6 calls to run_once, max $3 guard .6 reserve 600s. Require more protected repairs, no lost completion or scope issue, time and proxy <=150% including critique. Stop on bad protocol or failed fixture. Diagnostic only."
+}
