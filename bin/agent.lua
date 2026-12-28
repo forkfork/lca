@@ -8,7 +8,7 @@ pcall(require, "luarocks.loader")
 local function usage()
 	io.stderr:write([[
 Usage:
-  lua bin/agent.lua [prompt] [--goal] [--max-turns N] [--max-minutes N] [--max-tokens N] [--verify command] [--no-web-search] [--model model] [--credentials path] [--reasoning effort] [--service-tier tier]
+  lua bin/agent.lua [prompt] [--goal] [--max-turns N] [--max-minutes N] [--max-tokens N] [--verify command] [--thorough] [--no-web-search] [--model model] [--credentials path] [--reasoning effort] [--service-tier tier]
 
 --goal enables autonomous multi-turn local goal mode until verified or budgeted.
 --verify runs the specified shell command after successful file edits (and serves as the required check in --goal mode).
@@ -70,6 +70,9 @@ while index <= #arg do
 		if verify_command or not command or not command:find("%S") or command:match("^%s*%-%-") then usage() end
 		verify_command = command
 		index = index + 2
+	elseif arg[index] == "--thorough" then
+		options.thorough = true
+		index = index + 1
 	elseif arg[index] == "--no-web-search" then
 		options.tool_scope = "local_only"
 		index = index + 1

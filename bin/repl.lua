@@ -19,11 +19,12 @@ local options = {
 local function usage()
 	io.stderr:write([[
 Usage:
-  lua bin/repl.lua [--no-web-search] [--model model] [--tui-effect drift|mycelium|cytoplasm|ink|duet|contours|squall|nightfall|kaomoji|auto] [--tool-stage|--no-tool-stage] [--credentials path] [--reasoning effort] [--service-tier tier] [--transcript path]
+  lua bin/repl.lua [--thorough] [--no-web-search] [--model model] [--tui-effect drift|mycelium|cytoplasm|ink|duet|contours|squall|nightfall|kaomoji|auto] [--tool-stage|--no-tool-stage] [--credentials path] [--reasoning effort] [--service-tier tier] [--transcript path]
 ]])
 	os.exit(2)
 end
 
+local thorough = false
 local no_web_search = false
 local index = 1
 while index <= #arg do
@@ -33,6 +34,9 @@ while index <= #arg do
 	elseif arg[index] == "--credentials" then
 		options.credentials_path = arg[index + 1]
 		index = index + 2
+	elseif arg[index] == "--thorough" then
+		thorough = true
+		index = index + 1
 	elseif arg[index] == "--no-web-search" then
 		no_web_search = true
 		index = index + 1
@@ -76,6 +80,7 @@ if options.resume_path then
     for key,value in pairs(data.continuation_options or {}) do options[key]=value end
 end
 
+options.thorough = thorough
 if no_web_search then
 	-- A resumed session may already disallow local tools.
 	local scope = options.tool_scope

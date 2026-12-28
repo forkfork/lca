@@ -74,6 +74,16 @@ local READ_ONLY_TOOLS = {
 	read = true,
 }
 
+local THOROUGH_CHECK = table.concat({
+	"Internal follow-through check.",
+	"No new permission.",
+	"Respect all limits.",
+	"What concrete counterexample could break a requirement of the original request despite the passing checks? If credible, try a focused reproduction.",
+	"Edit only to fix a demonstrated violation of that request, then add regression coverage where allowed and reverify.",
+	"Do not pursue optimizations unless the user requested performance work.",
+	"If requirements are satisfied, finish without changes.",
+}, " ")
+
 local FILE_MUTATION_TOOLS = {
 	apply_patch = true,
 	edit = true,
@@ -450,6 +460,7 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 	local normal_closure_activated = false
 	local false_protocol_apology_retries = 0
 	local requested_task = last_user_text(session)
+	local thorough_step
 	local completion_audit_used = false
 	local completion_audit_active = false
 	local had_successful_file_mutation = false
@@ -650,6 +661,7 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 
 		if step > 1 and on_thinking then
 			on_thinking({
+				status = step == thorough_step and "checking edits against your requirements" or nil,
 				step = step,
 				messages = #session.messages,
 				tools = last_batch_tool_executions,
@@ -812,6 +824,21 @@ local function run_session_impl(session, on_token, on_tool, on_thinking, on_wait
 			end
 			if session.record_usage then
 				session:record_usage(response._usage, #session.messages)
+			end
+			-- Reconsider one proposed final in the existing turn and tool budget.
+			-- A research audit already supplies a second pass. Never reopen a blocked goal.
+			if session.thorough and not thorough_step and not completion_audit_used
+				and had_successful_file_mutation and text ~= ""
+				and step < max_tool_steps and total_tool_executions < MAX_TOOL_STEPS - NORMAL_TOOL_RESERVE
+				and last_user_text(session) == requested_task
+				and (not session.goal or session.goal.status ~= "active"
+					or require("agent.goal").parse_intent(text) == "complete")
+			then
+				thorough_step = step + 1
+				log_separator("THOROUGH COMPLETION CHECK")
+				session:add_assistant(text)
+				add_harness_notice(session, THOROUGH_CHECK)
+				goto continue_session_loop
 			end
 			-- Plans are transient progress UI; the final answer closes them.
 			session.plan = nil

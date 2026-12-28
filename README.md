@@ -330,6 +330,18 @@ lca run "add the feature" --reasoning low
 lca repl
 ```
 
+For an extra check after edits, start an interactive session with
+`lca --thorough` or run `lca run "Fix the parser" --thorough`.
+The same model looks for a concrete way the change could fail your request.
+It can run a focused check, repair a demonstrated defect and verify the fix.
+This can add several model calls and extra wait time.
+
+The check runs at most once per turn after a successful file-edit tool call,
+within the existing tool budget. It skips read-only turns, shell-only changes,
+turns already audited for research and turns near the tool limit. For active
+goals it runs only on a proposed completion. The flag applies to this launch.
+Pass it again when resuming if you want to keep using it.
+
 For self-contained work, use `lca run "Fix the parser" --no-web-search`
 or start an interactive session with `lca --no-web-search`. This omits
 Codex hosted search from each request to reduce input cost. The setting

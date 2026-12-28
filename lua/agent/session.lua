@@ -105,6 +105,7 @@ function session.create(options)
 		executor = options.executor or require("agent.util.shell"),
 		credentials_path = options.credentials_path or config.default_credentials_path(),
 		model = resolved_model,
+		thorough = options.thorough == true,
 			reasoning_effort = resolve_reasoning_effort(options.reasoning_effort, resolved_model),
 			service_tier = resolve_service_tier(options.service_tier),
 			tool_scope = options.tool_scope,

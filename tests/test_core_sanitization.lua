@@ -149,6 +149,69 @@ test("normal plans close with the final answer without a ceremonial update", fun
 	end
 end)
 
+local function edit_turn(options, draft, goal, control)
+	local session = session_module.create(options)
+	session.cwd = project_dir .. "/tests/tmp"
+	os.execute("mkdir -p " .. string.format("%q", session.cwd))
+	session.goal = goal
+	session:add_user("Implement the change")
+	provider_calls = 0
+	local reviewed = false
+	provider_response = function(request)
+		if provider_calls == 1 then
+			return '<tool_call name="write">\n{"path":"thorough-fixture.txt","content":"built"}\n</tool_call>'
+		elseif provider_calls == 2 then
+			return draft
+		elseif provider_calls == 3 then
+			local messages = request.messages
+			local notice = messages[#messages]
+			assert(notice.harness_notice and notice.text:find("concrete counterexample", 1, true))
+			assert(messages[#messages - 1].role == "assistant" and messages[#messages - 1].text == draft)
+			assert(request.tool_scope == options.tool_scope)
+			return '<tool_call name="read">\n{"path":"thorough-fixture.txt"}\n</tool_call>'
+		end
+		assert(provider_calls == 4)
+		return "checked"
+	end
+	local result = core.run_session(session, nil, nil, function(info)
+		if info.status == "checking edits against your requirements" then reviewed = true end
+	end, nil, control)
+	os.remove(session.cwd .. "/thorough-fixture.txt")
+	return result, reviewed
+end
+
+test("thorough checks an edited turn once and retains tool scope", function()
+	local result, reviewed = edit_turn({ thorough = true, tool_scope = "local_only" }, "initial answer")
+	assert(reviewed and result.text == "checked" and provider_calls == 4)
+	assert(result._turn_usage.model_calls == 4)
+end)
+
+test("thorough does not reopen a blocked goal or run by default", function()
+	for _, case in ipairs({
+		{ {}, "done" },
+		{ { thorough = true }, "need input\n[goal:blocked]", { status = "active" } },
+		{ { thorough = true }, "working\n[goal:continue]", { status = "active" } },
+	}) do
+		local result, reviewed = edit_turn(case[1], case[2], case[3])
+		assert(not reviewed and result.text == case[2] and provider_calls == 2)
+	end
+end)
+
+test("thorough skips turns without edits", function()
+	local session = session_module.create({ thorough = true })
+	session:add_user("Explain the function")
+	provider_calls = 0
+	provider_response = "explanation"
+	assert(core.run_session(session).text == "explanation" and provider_calls == 1)
+end)
+
+test("cancellation takes priority over thorough review", function()
+	local result, reviewed = edit_turn({ thorough = true }, "draft", nil, {
+		cancelled = function() return provider_calls >= 2 end,
+	})
+	assert(result._cancelled and not reviewed and provider_calls == 2)
+end)
+
 test("research builds receive one evidence audit before completion", function()
 	provider_calls = 0
 	provider_response = function(request)
